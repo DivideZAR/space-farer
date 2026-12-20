@@ -1613,17 +1613,30 @@ function drawFire(f){
     ctx.closePath();ctx.fill();
   }
 }
+/* split a wall run into short segments: per-segment midpoint depth keeps the
+   depth sort honest, so tall walls stop painting over crew they merely sit behind */
+function wallRun(a,b,maxLen){
+  maxLen=maxLen||40;
+  const out=[];
+  let x=a;
+  while (x<b-0.01){ const nx=Math.min(x+maxLen,b); out.push([x,nx]); x=nx; }
+  return out;
+}
 function buildDrawList(manned){
   const list=[];
   /* walls */
   for (const id of ROOM_IDS){
     const r=ROOMS[id];
     for (const [a,b] of edgeSegs(r,'n'))
-      list.push({d:(a+b)/2 + r.y, f:()=>drawWall(a,r.y,b,r.y,WALL_H,'#101a2a','#233450')});
-    list.push({d:r.x + r.y + r.h/2, f:()=>drawWall(r.x,r.y,r.x,r.y+r.h,WALL_H,'#0c1420','#1d2c44')});
+      for (const [c,d] of wallRun(a,b))
+        list.push({d:(c+d)/2 + r.y, f:()=>drawWall(c,r.y,d,r.y,WALL_H,'#101a2a','#233450')});
+    for (const [c,d] of wallRun(r.y,r.y+r.h))
+      list.push({d:r.x + (c+d)/2, f:()=>drawWall(r.x,c,r.x,d,WALL_H,'#0c1420','#1d2c44')});
     for (const [a,b] of edgeSegs(r,'s'))
-      list.push({d:(a+b)/2 + r.y + r.h + 1, f:()=>drawWall(a,r.y+r.h,b,r.y+r.h,CURB_H,'#1a2436',null)});
-    list.push({d:r.x + r.w + r.y + r.h/2 + 1, f:()=>drawWall(r.x+r.w,r.y,r.x+r.w,r.y+r.h,CURB_H,'#1a2436',null)});
+      for (const [c,d] of wallRun(a,b))
+        list.push({d:(c+d)/2 + r.y + r.h + 1, f:()=>drawWall(c,r.y+r.h,d,r.y+r.h,CURB_H,'#1a2436',null)});
+    for (const [c,d] of wallRun(r.y,r.y+r.h))
+      list.push({d:r.x + r.w + (c+d)/2 + 1, f:()=>drawWall(r.x+r.w,c,r.x+r.w,d,CURB_H,'#1a2436',null)});
   }
   /* doors (animated + lockable) */
   for (const dr of DOOR_ENTITIES)

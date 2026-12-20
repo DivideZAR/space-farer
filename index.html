@@ -74,6 +74,8 @@
     align-items:center;gap:16px;z-index:10;text-align:center;padding:24px;
     background:radial-gradient(ellipse at center,rgba(4,6,13,.6) 0%,rgba(4,6,13,.94) 100%);
     backdrop-filter:blur(2px)}
+  /* intro gets a near-opaque backdrop so the live scene doesn't compete with the brief */
+  #intro{background:radial-gradient(ellipse at center,rgba(4,6,13,.9) 0%,rgba(4,6,13,.985) 100%)}
   .hidden{display:none}
   h1{font-size:clamp(32px,6.5vw,60px);font-weight:700;letter-spacing:.32em;text-indent:.32em;
     text-shadow:0 0 24px rgba(84,224,255,.55),0 0 90px rgba(84,224,255,.25)}
@@ -94,9 +96,11 @@
     color:var(--dim);font:inherit;font-size:10px;letter-spacing:.2em;padding:6px 11px;cursor:pointer;border-radius:3px}
   #muteBtn:hover{color:var(--ink);border-color:var(--dim)}
   @media (prefers-reduced-motion:reduce){ .alert{animation:none} .bigbtn{transition:none} }
+  /* hide live HUD widgets while a full-screen menu overlay is up */
+  body.menu #hud, body.menu #missionTag, body.menu #crewbar, body.menu #prompt, body.menu #alerts{display:none}
 </style>
 </head>
-<body>
+<body class="menu">
 <canvas id="c"></canvas>
 
 <div id="missionTag">MISSION <b>RAIDERS OF SECTOR 7</b> &nbsp;·&nbsp; <span id="clock">00:00</span></div>
@@ -128,7 +132,7 @@
   <h1>SPACE FARER</h1>
   <div class="sub">VERTICAL SLICE — RAIDERS OF SECTOR 7</div>
   <div class="brief">
-    The pirate cruiser <em>VULTURE</em> has drop-ped into the sector and is shelling the colony.
+    The pirate cruiser <em>VULTURE</em> has dropped into the sector and is shelling the colony.
     Take the helm of the <em>FARER</em>. Man your stations, patch fires and hull breaches,
     and repel boarders — then put the Vulture into the void.<br><br>
     <em>You are the Captain.</em> Your three crew answer only to you.
@@ -1012,16 +1016,17 @@ function drawShipBase(){
   poly(sh,'rgba(0,0,0,0.55)');
   ctx.globalAlpha=1;
   for (const id of ROOM_IDS) drawRoomFloor(ROOMS[id],ROOMS[id].accent);
-  /* room labels */
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  for (const id of ROOM_IDS){
-    const r=ROOMS[id];
-    if (id==='corridor') continue;
+  /* Room identity is carried by floor color + the station console label;
+     a separate floor label duplicated/collided with it, so we drop it.
+     Cargo has no station — mark the boarder entry point lightly. */
+  {
+    const r=ROOMS.cargo;
     const p=proj(r.x+r.w/2,r.y+r.h/2);
-    ctx.globalAlpha=0.30;
+    ctx.globalAlpha=0.22;
     ctx.fillStyle=r.accent;
-    ctx.font=`${Math.max(9,11*ISO.s)}px "Cascadia Mono",monospace`;
-    ctx.fillText(r.name,p.x,p.y);
+    ctx.font=`${Math.max(9,10*ISO.s)}px "Cascadia Mono",monospace`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('CARGO — AIRLOCK',p.x,p.y);
     ctx.globalAlpha=1;
   }
 }
@@ -1086,11 +1091,11 @@ function drawStation(st,manned){
     ctx.stroke();
     ctx.globalAlpha=1;
   }
-  /* label */
+  /* label — the single identifying text for this room */
   const lp2=proj(st.x,st.y,hz+16);
-  ctx.globalAlpha=0.55;
-  ctx.fillStyle=s.hp<=0?'#ff5d73':(s.hp<=s.max*0.5?'#ffb454':'#9fb4cf');
-  ctx.font=`${Math.max(8,9*ISO.s)}px "Cascadia Mono",monospace`;
+  ctx.globalAlpha=0.85;
+  ctx.fillStyle=s.hp<=0?'#ff5d73':(s.hp<=s.max*0.5?'#ffb454':'#c3d2e6');
+  ctx.font=`bold ${Math.max(9,10.5*ISO.s)}px "Cascadia Mono",monospace`;
   ctx.textAlign='center';
   ctx.fillText(st.id.toUpperCase(),lp2.x,lp2.y);
   ctx.globalAlpha=1;
@@ -1237,57 +1242,111 @@ function drawEnemyShip(){
   const L=Math.min(W*0.15,185);
   ctx.save();
   ctx.translate(es.x,es.y);
-  /* shield bubble */
+  /* shield bubble — soft filled dome, not a hard reticle ring */
   if (en.shields>0){
-    ctx.globalAlpha=0.16+0.06*Math.sin(G.t*3)+en.hitFlash*0.5;
-    ctx.strokeStyle='#c77dff';
-    ctx.lineWidth=2;
+    const pulse=0.5+0.5*Math.sin(G.t*3);
+    const bg=ctx.createRadialGradient(0,0,L*0.2,0,0,L*1.15);
+    bg.addColorStop(0,'rgba(199,125,255,0)');
+    bg.addColorStop(0.72,'rgba(199,125,255,0.02)');
+    bg.addColorStop(1,`rgba(199,125,255,${0.10+pulse*0.05+en.hitFlash*0.4})`);
+    ctx.fillStyle=bg;
     ctx.beginPath();
-    ctx.ellipse(0,0,L*1.2,L*0.78,0,0,6.283);
-    ctx.stroke();
-    ctx.globalAlpha=1;
+    ctx.ellipse(0,0,L*1.15,L*0.75,0,0,6.283);
+    ctx.fill();
   }
   /* engines */
   const fl=6+4*Math.sin(G.t*22);
-  for (const oy of [-L*0.16,L*0.16]){
-    const g=ctx.createLinearGradient(L*0.8,0,L*0.8+fl+14,0);
-    g.addColorStop(0,'rgba(199,125,255,0.9)');
+  for (const oy of [-L*0.14,L*0.14]){
+    const g=ctx.createLinearGradient(L*0.8,0,L*0.8+fl+16,0);
+    g.addColorStop(0,'rgba(199,125,255,0.95)');
     g.addColorStop(1,'rgba(199,125,255,0)');
     ctx.fillStyle=g;
     ctx.beginPath();
-    ctx.moveTo(L*0.78,oy-4);ctx.lineTo(L*0.78+fl+14,oy);ctx.lineTo(L*0.78,oy+4);
+    ctx.moveTo(L*0.80,oy-5);ctx.lineTo(L*0.80+fl+16,oy);ctx.lineTo(L*0.80,oy+5);
     ctx.closePath();ctx.fill();
   }
-  /* hull */
-  const hull=[[-L,0],[-L*0.35,-L*0.4],[L*0.5,-L*0.3],[L*0.8,-L*0.14],[L*0.8,L*0.14],[L*0.5,L*0.3],[-L*0.35,L*0.4]];
+  /* hull — warship silhouette: nose, bridge tower, engine block */
+  const hull=[
+    [-L,-L*0.04],[-L*0.55,-L*0.20],[-L*0.18,-L*0.22],
+    [-L*0.08,-L*0.44],[L*0.16,-L*0.44],[L*0.26,-L*0.22],
+    [L*0.58,-L*0.20],[L*0.82,-L*0.15],[L*0.82,L*0.15],
+    [L*0.55,L*0.24],[-L*0.15,L*0.27],[-L*0.68,L*0.12]
+  ];
+  const hullPath=(dy)=>{ctx.beginPath();ctx.moveTo(hull[0][0],hull[0][1]+dy);
+    for (const [x,y] of hull.slice(1)) ctx.lineTo(x,y+dy);ctx.closePath();};
+  const T=9; /* hull slab thickness */
+  /* belly skirt — the visible side of the slab gives real thickness */
+  ctx.beginPath();
+  ctx.moveTo(L*0.82,L*0.15);ctx.lineTo(L*0.55,L*0.24);ctx.lineTo(-L*0.15,L*0.27);
+  ctx.lineTo(-L*0.68,L*0.12);ctx.lineTo(-L,-L*0.04);
+  ctx.lineTo(-L,-L*0.04+T);ctx.lineTo(-L*0.68,L*0.12+T);ctx.lineTo(-L*0.15,L*0.27+T);
+  ctx.lineTo(L*0.55,L*0.24+T);ctx.lineTo(L*0.82,L*0.15+T);
+  ctx.closePath();
+  const sg=ctx.createLinearGradient(0,0,0,L*0.4+T);
+  sg.addColorStop(0,'#3a1a2c');sg.addColorStop(1,'#120810');
+  ctx.fillStyle=sg;ctx.fill();
+  /* main deck */
+  hullPath(0);
+  const hg=ctx.createLinearGradient(0,-L*0.45,0,L*0.45);
+  hg.addColorStop(0,'#a04a6e');hg.addColorStop(0.45,'#6e2f4c');hg.addColorStop(1,'#3a1830');
+  ctx.fillStyle=hg;ctx.fill();
+  /* armor plate bands, clipped to the hull */
+  ctx.save();
+  hullPath(0);ctx.clip();
+  ctx.strokeStyle='rgba(16,6,12,0.35)';
+  ctx.lineWidth=2;
+  for (let i=0;i<4;i++){
+    const x=-L*0.6+i*L*0.4;
+    ctx.beginPath();ctx.moveTo(x,-L*0.5);ctx.lineTo(x+L*0.12,L*0.5);ctx.stroke();
+  }
+  ctx.strokeStyle='rgba(16,6,12,0.25)';
+  ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(-L*1.05,-L*0.02);ctx.lineTo(L*0.9,-L*0.02);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-L*1.05,L*0.12);ctx.lineTo(L*0.9,L*0.12);ctx.stroke();
+  ctx.restore();
+  /* outline — darker maroon, not neon */
+  hullPath(0);
+  ctx.strokeStyle=en.hitFlash>0?'#ffffff':'#b34a63';
+  ctx.lineWidth=1.8;ctx.stroke();
+  /* deck highlight — foredeck only; tracing the tower read as wireframe */
+  ctx.strokeStyle='rgba(255,190,205,0.35)';
+  ctx.lineWidth=1.2;
   ctx.beginPath();
   ctx.moveTo(hull[0][0],hull[0][1]);
-  for (const [x,y] of hull.slice(1)) ctx.lineTo(x,y);
-  ctx.closePath();
-  const hg=ctx.createLinearGradient(-L,0,L,0);
-  hg.addColorStop(0,'#33162a');hg.addColorStop(1,'#1c0d18');
-  ctx.fillStyle=hg;ctx.fill();
-  ctx.strokeStyle=en.hitFlash>0?'#ffffff':'#ff5d73';
-  ctx.lineWidth=2;ctx.stroke();
+  ctx.lineTo(hull[1][0],hull[1][1]);
+  ctx.lineTo(hull[2][0],hull[2][1]);
+  ctx.stroke();
+  /* hit flash */
   if (en.hitFlash>0){
-    ctx.globalAlpha=en.hitFlash*2.4;
+    ctx.globalAlpha=Math.min(en.hitFlash*2.4,1);
+    hullPath(0);
     ctx.fillStyle='#ffffff';ctx.fill();
     ctx.globalAlpha=1;
   }
+  /* engine nozzles */
+  for (const oy of [-L*0.14,L*0.14]){
+    ctx.fillStyle='#1a0c14';
+    ctx.beginPath();ctx.ellipse(L*0.80,oy,L*0.05,L*0.07,0,0,6.283);ctx.fill();
+    ctx.strokeStyle='#b34a63';ctx.lineWidth=1.2;ctx.stroke();
+  }
   /* fins */
-  ctx.fillStyle='#241019';
-  ctx.strokeStyle='#ff5d73';
+  ctx.fillStyle='#3a1830';
+  ctx.strokeStyle='#b34a63';
   ctx.lineWidth=1.4;
   ctx.beginPath();
-  ctx.moveTo(-L*0.1,-L*0.36);ctx.lineTo(L*0.35,-L*0.72);ctx.lineTo(L*0.55,-L*0.3);
+  ctx.moveTo(L*0.30,-L*0.20);ctx.lineTo(L*0.60,-L*0.52);ctx.lineTo(L*0.76,-L*0.17);
   ctx.closePath();ctx.fill();ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(-L*0.1,L*0.36);ctx.lineTo(L*0.35,L*0.72);ctx.lineTo(L*0.55,L*0.3);
+  ctx.moveTo(L*0.30,L*0.22);ctx.lineTo(L*0.60,L*0.52);ctx.lineTo(L*0.76,L*0.17);
   ctx.closePath();ctx.fill();ctx.stroke();
-  /* cockpit */
-  ctx.fillStyle='rgba(199,125,255,0.85)';
+  /* bridge tower window strip */
+  ctx.fillStyle='rgba(255,170,200,0.7)';
+  ctx.fillRect(-L*0.05,-L*0.39,L*0.18,L*0.045);
+  /* cockpit — small inset slit, fully inside the foredeck (no stray glow) */
+  ctx.fillStyle='rgba(120,220,255,0.5)';
   ctx.beginPath();
-  ctx.moveTo(-L*0.82,0);ctx.lineTo(-L*0.5,-L*0.12);ctx.lineTo(-L*0.5,L*0.12);
+  ctx.moveTo(-L*0.80,-L*0.05);ctx.lineTo(-L*0.60,-L*0.12);
+  ctx.lineTo(-L*0.58,-L*0.08);ctx.lineTo(-L*0.78,-L*0.01);
   ctx.closePath();ctx.fill();
   /* damage sparks */
   if (en.hp<en.maxHp*0.5 && Math.random()<0.12){
@@ -1295,11 +1354,13 @@ function drawEnemyShip(){
   }
   ctx.restore();
   /* name */
-  ctx.globalAlpha=0.55;
-  ctx.fillStyle='#ff8ba3';
+  ctx.globalAlpha=0.9;
+  ctx.fillStyle='#ffb3c4';
+  ctx.shadowColor='rgba(255,93,115,0.8)';ctx.shadowBlur=8;
   ctx.font=`${Math.max(9,10)}px "Cascadia Mono",monospace`;
   ctx.textAlign='center';
   ctx.fillText('RAIDER CRUISER — VULTURE',es.x,es.y+L*0.95);
+  ctx.shadowBlur=0;
   ctx.globalAlpha=1;
 }
 
@@ -1484,11 +1545,13 @@ function startGame(){
   for (const id of ['intro','victory','defeat','paused'])
     document.getElementById(id).classList.add('hidden');
   G.phase='play';
+  document.body.classList.remove('menu');
   fitCamera();
   alertMsg('MISSION: DESTROY THE RAIDER CRUISER','info',5);
 }
 function showVictory(){
   G.phase='victory';
+  document.body.classList.add('menu');
   sfx.win();
   const m=String(Math.floor(G.t/60)).padStart(2,'0'), s=String(Math.floor(G.t%60)).padStart(2,'0');
   document.getElementById('stTime').textContent=m+':'+s;
@@ -1499,6 +1562,7 @@ function showVictory(){
 }
 function showDefeat(title,sub){
   G.phase='defeat';
+  document.body.classList.add('menu');
   document.getElementById('defTitle').textContent=title;
   document.getElementById('defSub').textContent=sub;
   const m=String(Math.floor(G.t/60)).padStart(2,'0'), s=String(Math.floor(G.t%60)).padStart(2,'0');

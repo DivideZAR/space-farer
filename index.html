@@ -229,7 +229,9 @@ const sfx = {
   board(){ tone(180,60,0.4,'sawtooth',0.08); noise(0.3,0.15,700); },
   ui(){ tone(1200,1600,0.05,'sine',0.025); },
   win(){ tone(520,780,0.14,'sine',0.07); setTimeout(()=>tone(780,1170,0.2,'sine',0.07),140); },
-  lose(){ tone(320,40,0.9,'sawtooth',0.13); noise(0.8,0.2,400); }
+  lose(){ tone(320,40,0.9,'sawtooth',0.13); noise(0.8,0.2,400); },
+  doorOpen(){ tone(150,330,0.13,'sine',0.02); },
+  doorClose(){ tone(320,130,0.11,'sine',0.025); }
 };
 let mutedEl = document.getElementById('muteBtn');
 function toggleMute(){ muted=!muted; mutedEl.textContent = muted?'SOUND OFF':'SOUND ON'; }
@@ -262,6 +264,16 @@ const DOOR_GAPS = [
   {x:115-26, y:248, w:52, h:24}, {x:347-26, y:248, w:52, h:24}, {x:582-26, y:248, w:52, h:24}
 ];
 const roomCenter = id => { const r=ROOMS[id]; return {x:r.x+r.w/2, y:r.y+r.h/2}; };
+/* animated door entities — panels sit on the tall wall line of each doorway
+   (top rooms: corridor north wall y=170; bottom rooms: their own north wall y=270) */
+const DOOR_ENTITIES = [
+  {x:115, wallY:170, w:52, open:0, hold:0, state:'idle'},
+  {x:347, wallY:170, w:52, open:0, hold:0, state:'idle'},
+  {x:582, wallY:170, w:52, open:0, hold:0, state:'idle'},
+  {x:115, wallY:270, w:52, open:0, hold:0, state:'idle'},
+  {x:347, wallY:270, w:52, open:0, hold:0, state:'idle'},
+  {x:582, wallY:270, w:52, open:0, hold:0, state:'idle'}
+];
 const roomAt = (x,y)=>{ for (const id of ROOM_IDS){ const r=ROOMS[id];
   if (x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h) return id; } return null; };
 
@@ -333,6 +345,7 @@ function newGame(){
     boarderWaveDone:false,
     overT:0
   };
+  for (const d of DOOR_ENTITIES){ d.open=0; d.hold=0; d.state='idle'; }
   return G;
 }
 newGame();
@@ -874,6 +887,52 @@ function crewDie(c){
   else if (G.crew.every(x=>!x.alive)) startDefeat('CREW LOST','NO ONE LEFT TO FIGHT');
 }
 
+/* ================= doors ================= */
+function nearDoor(x,y,d,r){ return dist(x,y,d.x,d.wallY)<r; }
+function updateDoors(dt){
+  for (const d of DOOR_ENTITIES){
+    let triggered=false;
+    /* proximity (tight radius — station standing spots sit ~26 units out) */
+    for (const c of G.crew){
+      if (!c.alive) continue;
+      if (nearDoor(c.x,c.y,d,24)){ triggered=true; break; }
+      /* or this door is the next waypoint on their path — planned passage */
+      if (c.path && c.pathI<c.path.length){
+        const wp=c.path[c.pathI];
+        if (nearDoor(wp.x,wp.y,d,34)){ triggered=true; break; }
+      }
+    }
+    if (!triggered){
+      for (const b of G.boarders){
+        if (nearDoor(b.x,b.y,d,24)){ triggered=true; break; }
+        if (b.path && b.pathI<b.path.length){
+          const wp=b.path[b.pathI];
+          if (nearDoor(wp.x,wp.y,d,34)){ triggered=true; break; }
+        }
+      }
+    }
+    if (triggered){
+      if (d.state!=='opening' && d.open<1){
+        if (d.open<0.05) sfx.doorOpen();
+        d.state='opening';
+      }
+      d.open=Math.min(1,d.open+dt*6);
+      d.hold=0.7;
+      if (d.open>=1) d.state='idle';
+    } else {
+      d.hold-=dt;
+      if (d.hold<=0 && d.open>0){
+        if (d.state!=='closing'){
+          if (d.open>0.9) sfx.doorClose();
+          d.state='closing';
+        }
+        d.open=Math.max(0,d.open-dt*2.8);
+        if (d.open<=0) d.state='idle';
+      }
+    }
+  }
+}
+
 /* ================= end sequences ================= */
 function startVictory(){
   if (G.endSeq) return;
@@ -919,6 +978,7 @@ function update(dt){
   const manned=mannedMap();
   for (const c of G.crew) if (!c.player) updateCrewAI(c,dt);
   updatePlayer(dt);
+  updateDoors(dt);
   updateSystems(dt,manned);
   updateFx(dt);
   if (G.endSeq){
@@ -1030,6 +1090,30 @@ function drawShipBase(){
     ctx.globalAlpha=1;
   }
 }
+function drawDoor(dr){
+  const half=dr.w/2;
+  const pw=half*(1-dr.open);          /* panel width shrinks as it opens */
+  const y=dr.wallY;
+  if (pw>=0.6){
+    /* two sliding panels */
+    drawWall(dr.x-half,y,dr.x-half+pw,y,WALL_H,'#1d2c46','#33507a');
+    drawWall(dr.x+half-pw,y,dr.x+half,y,WALL_H,'#1d2c46','#33507a');
+    /* glowing meeting edges */
+    ctx.strokeStyle='rgba(84,224,255,0.55)';
+    ctx.lineWidth=1.5;
+    let a=proj(dr.x-half+pw,y,0), b=proj(dr.x-half+pw,y,WALL_H);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    a=proj(dr.x+half-pw,y,0); b=proj(dr.x+half-pw,y,WALL_H);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  } else {
+    /* fully open: jamb lights mark the doorway */
+    ctx.fillStyle='rgba(84,224,255,0.5)';
+    for (const jx of [dr.x-half,dr.x+half]){
+      const p=proj(jx,y,WALL_H*0.55);
+      ctx.beginPath();ctx.arc(p.x,p.y,1.6*ISO.s,0,6.283);ctx.fill();
+    }
+  }
+}
 function buildDrawList(manned){
   const list=[];
   /* walls */
@@ -1044,6 +1128,9 @@ function buildDrawList(manned){
       list.push({d:(a+b)/2 + r.y + r.h + 1, f:()=>drawWall(a,r.y+r.h,b,r.y+r.h,CURB_H,'#1a2436',null)});
     list.push({d:r.x + r.w + r.y + r.h/2 + 1, f:()=>drawWall(r.x+r.w,r.y,r.x+r.w,r.y+r.h,CURB_H,'#1a2436',null)});
   }
+  /* animated doors, on the tall wall line of each doorway */
+  for (const dr of DOOR_ENTITIES)
+    list.push({d:dr.x+dr.wallY+0.4, f:()=>drawDoor(dr)});
   /* stations */
   for (const st of STATIONS){
     list.push({d:st.x+st.y, f:()=>drawStation(st,manned[st.sys])});
@@ -1611,7 +1698,7 @@ window.__SF={
   get G(){return G;},
   proj,screenToWorld,walkable,roomOf,
   startGame,selectCrew,orderToStation,orderToGoto,
-  STATIONS,ROOMS,
+  STATIONS,ROOMS,DOOR_ENTITIES,
   crewPos:()=>G.crew.map(c=>({n:c.name,x:Math.round(c.x),y:Math.round(c.y),s:c.state,alive:c.alive})),
   addFire:(room)=>{const c=roomCenter(room);G.fires.push({x:c.x,y:c.y,room,t:0,tick:0});},
   damage:(sys,amt)=>damageSystem(sys,amt),

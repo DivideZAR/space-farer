@@ -63,6 +63,8 @@
   #voyageBar{flex:1;height:8px;background:#0a1220;border:1px solid var(--line);border-radius:2px;overflow:hidden}
   #voyageBar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fd7ff,#7dff8a);transition:width .3s}
   #voyagePct{color:var(--cyan);font-size:11px;min-width:44px;text-align:right}
+  #routeBonus{font-size:9px;letter-spacing:.15em;color:var(--green);opacity:0;min-width:86px;text-align:left;transition:opacity .3s}
+  #routeBonus.active{opacity:1;text-shadow:0 0 8px rgba(125,255,138,.55)}
   #ctlRow{display:flex;gap:6px;pointer-events:auto}
   .ctlbtn{background:#0a1220;border:1px solid var(--line);color:var(--dim);font:inherit;
     font-size:9px;letter-spacing:.15em;padding:4px 9px;cursor:pointer;border-radius:3px}
@@ -162,6 +164,7 @@
   <div id="voyageRow">
     <div id="voyageBar"><i></i></div>
     <span id="voyagePct">0%</span>
+    <span id="routeBonus" title="Helm manned: faster route, fewer meteorite strikes">ROUTE +25%</span>
   </div>
   <div id="ctlRow">
     <button class="ctlbtn" id="btnPause" title="Space / P">⏸ PAUSE</button>
@@ -228,6 +231,7 @@
     Four crates of <em>cryo-med</em> are all that stand between the colony and outbreak.
     Fly the <em>FARER</em> down Route 7: keep the cargo frozen, the reactor cool, and the
     air breathable. Micrometeorites will breach the hull. Solar flares will cook the core.
+    A crewed <em>HELM</em> runs a faster route and weaves through the debris field.
     <em>You are the Captain.</em> Your three crew answer only to you.<br><br>
     Deliver at <em>100% voyage</em> with hull intact and meds unspoiled — the payout scales
     with cargo integrity, hull left, and minigames mastered.
@@ -774,7 +778,7 @@ function reactorOverheat(){
   alertMsg('REACTOR OVERHEAT — POWER LOSS');
   if (Math.random()<0.25 && !G.fires.some(f=>f.room==='engineering')) spawnFire('engineering');
 }
-function updateHazards(dt){
+function updateHazards(dt, manned){
   const hz=G.hazard;
   /* pending warning countdown -> impact */
   if (hz.warn){
@@ -795,7 +799,9 @@ function updateHazards(dt){
   const sens=sensorsAlerts();
   hz.breachT-=dt;
   if (hz.breachT<=0){
-    hz.breachT=rnd(22,38);
+    /* a manned helm weaves through debris — fewer meteorite strikes */
+    const helmSafe = manned && manned.helm && G.ship.systems.helm.hp>0;
+    hz.breachT = helmSafe ? rnd(33,57) : rnd(22,38);
     if (G.breaches.length<3){
       const room=pick(OUTER_ROOMS);
       if (sens){
@@ -893,7 +899,7 @@ function updateReactor(dt, manned){
 function updateVoyage(dt, manned){
   if (G.endSeq) return;
   const helmOk = G.ship.systems.helm.hp>0 && manned.helm;
-  const rate=(G.ship.power.alloc.engines/2)*0.55*(helmOk?1.15:1);
+  const rate=(G.ship.power.alloc.engines/2)*0.55*(helmOk?1.25:1);
   G.voyage=clamp(G.voyage+rate*dt, 0, 100);
   if (G.voyage>=100){
     if (G.ship.hull>0 && cargoIntact()>0) startVictory();
@@ -1204,7 +1210,7 @@ function update(dt){
   updatePlayer(dt);
   updateDispatch(dt);
   updateDoors(dt);
-  updateHazards(dt);
+  updateHazards(dt,manned);
   updateO2(dt);
   /* open breaches stress the hull — neglect is lethal */
   if (G.breaches.length && !G.endSeq){
@@ -2007,6 +2013,7 @@ const el={
   heatTxt:document.getElementById('heatTxt'),
   voyageBar:document.querySelector('#voyageBar>i'),
   voyagePct:document.getElementById('voyagePct'),
+  routeBonus:document.getElementById('routeBonus'),
   clock:document.getElementById('clock'),
   prompt:document.getElementById('prompt'),
   freePwr:document.getElementById('freePwr')
@@ -2063,6 +2070,9 @@ function syncHud(){
   /* voyage */
   el.voyageBar.style.width=G.voyage+'%';
   el.voyagePct.textContent=Math.floor(G.voyage)+'%';
+  /* route bonus: helm manned + undamaged */
+  const helmActive = sh.systems.helm.hp>0 && G.crew.some(c=>c.alive && dist(c.x,c.y,115,52)<48);
+  el.routeBonus.classList.toggle('active', helmActive);
   /* cargo temp: map -25..30 -> 0..100% */
   const tp=clamp((G.cargo.temp+25)/55*100,0,100);
   el.tempBar.firstChild.style.width=tp+'%';

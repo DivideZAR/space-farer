@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>SPACE FARER</title>
+<title>SPACE FARER — CRYO RUN</title>
 <style>
   :root{
     --bg:#04060d; --ink:#dfe8f4; --dim:#6b7a92;
@@ -21,23 +21,62 @@
     align-items:flex-start;padding:12px 16px;pointer-events:none;z-index:5;
     text-shadow:0 0 12px rgba(84,224,255,.3)}
   .panel{background:rgba(6,10,18,.72);border:1px solid var(--line);border-radius:4px;
-    padding:8px 12px;min-width:210px;backdrop-filter:blur(3px)}
+    padding:8px 12px;min-width:212px;backdrop-filter:blur(3px)}
   .plabel{font-size:9px;letter-spacing:.3em;color:var(--dim);margin-bottom:4px}
   .bar{height:10px;background:#0a1220;border:1px solid var(--line);border-radius:2px;overflow:hidden;margin:3px 0}
   .bar>i{display:block;height:100%;background:linear-gradient(90deg,#2fd7ff,#54e0ff);transition:width .25s}
   .bar.hull>i{background:linear-gradient(90deg,#37e08b,#7dff8a)}
   .bar.hull.low>i{background:linear-gradient(90deg,#ff5d73,#ff8b5d)}
-  .bar.enemy>i{background:linear-gradient(90deg,#ff5d73,#c77dff)}
+  .bar.heat>i{background:linear-gradient(90deg,#ffb454,#ff5d73)}
+  .bar.temp>i{background:linear-gradient(90deg,#54e0ff,#c77dff)}
+  .bar.temp.warn>i{background:linear-gradient(90deg,#ffb454,#ff8b5d)}
+  .bar.temp.bad>i{background:linear-gradient(90deg,#ff5d73,#ff2d4d)}
   .pips{display:flex;gap:4px;margin:4px 0}
   .pip{width:16px;height:8px;border:1px solid var(--line);border-radius:2px;background:#0a1220}
   .pip.on{background:var(--cyan);box-shadow:0 0 8px rgba(84,224,255,.7);border-color:var(--cyan)}
+  .pip.crit{background:var(--red);box-shadow:0 0 8px rgba(255,93,115,.7);border-color:var(--red)}
   .pstat{font-size:10px;color:var(--dim);letter-spacing:.12em}
-  #enemyPanel{text-align:right}
-  #enemyPanel .pips{justify-content:flex-end}
+  #cargoPanel{text-align:right}
+  #cargoPanel .pips{justify-content:flex-end}
+
+  /* power allocation panel (FTL-style +/-) */
+  #powerPanel{pointer-events:auto}
+  .prow{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:10px;letter-spacing:.12em}
+  .prow .pname{width:74px;color:var(--dim)}
+  .pbtn{width:18px;height:18px;line-height:15px;text-align:center;border:1px solid var(--line);
+    background:#0a1220;color:var(--ink);font:inherit;font-size:12px;cursor:pointer;border-radius:3px;padding:0}
+  .pbtn:hover{border-color:var(--cyan);color:var(--cyan)}
+  .pbtn:disabled{opacity:.3;cursor:default}
+  .pbtn:disabled:hover{border-color:var(--line);color:var(--ink)}
+  .pdots{display:flex;gap:3px;flex:1}
+  .pdot{width:12px;height:12px;border:1px solid var(--line);border-radius:2px;background:#0a1220}
+  .pdot.on{box-shadow:0 0 7px currentColor}
+  #freePwr{font-size:10px;color:var(--cyan);letter-spacing:.15em;margin-top:5px}
+
+  /* ---------- center tag: voyage + controls ---------- */
   #missionTag{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:5;
     font-size:10px;letter-spacing:.35em;color:var(--dim);text-align:center;pointer-events:none;
-    background:rgba(6,10,18,.72);border:1px solid var(--line);border-radius:4px;padding:6px 14px}
+    background:rgba(6,10,18,.72);border:1px solid var(--line);border-radius:4px;padding:6px 14px;
+    display:flex;flex-direction:column;gap:4px;align-items:center}
   #missionTag b{color:var(--amber);letter-spacing:.25em}
+  #voyageRow{display:flex;align-items:center;gap:8px;width:280px}
+  #voyageBar{flex:1;height:8px;background:#0a1220;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+  #voyageBar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fd7ff,#7dff8a);transition:width .3s}
+  #voyagePct{color:var(--cyan);font-size:11px;min-width:44px;text-align:right}
+  #ctlRow{display:flex;gap:6px;pointer-events:auto}
+  .ctlbtn{background:#0a1220;border:1px solid var(--line);color:var(--dim);font:inherit;
+    font-size:9px;letter-spacing:.15em;padding:4px 9px;cursor:pointer;border-radius:3px}
+  .ctlbtn:hover{color:var(--ink);border-color:var(--dim)}
+  .ctlbtn.active{color:var(--cyan);border-color:var(--cyan);box-shadow:0 0 10px rgba(84,224,255,.3)}
+  .ctlbtn.warn.active{color:var(--amber);border-color:var(--amber);box-shadow:0 0 10px rgba(255,180,84,.3)}
+  .ctlbtn.bad.active{color:var(--red);border-color:var(--red);box-shadow:0 0 10px rgba(255,93,115,.3)}
+
+  /* takeover button — stacked above the context prompt, clear of the ship */
+  #takeoverBtn{position:fixed;bottom:132px;left:50%;transform:translateX(-50%);z-index:6;display:none;
+    background:rgba(20,14,4,.85);border:1px solid var(--amber);color:var(--amber);font:inherit;
+    font-size:12px;letter-spacing:.25em;padding:9px 20px;cursor:pointer;border-radius:3px;
+    animation:tglow 1s infinite alternate}
+  @keyframes tglow{from{box-shadow:0 0 8px rgba(255,180,84,.25)}to{box-shadow:0 0 22px rgba(255,180,84,.6)}}
 
   /* ---------- crew bar ---------- */
   #crewbar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;
@@ -54,8 +93,9 @@
   .cstat.warn{color:var(--amber)} .cstat.bad{color:var(--red)} .cstat.good{color:var(--green)}
 
   /* ---------- alerts & prompt ---------- */
-  #alerts{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:7;display:flex;
-    flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+  /* bottom-left corner: the centered ship interior owns the top of the screen now */
+  #alerts{position:fixed;bottom:16px;left:16px;z-index:7;display:flex;
+    flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
   .alert{background:rgba(10,6,10,.85);border:1px solid var(--red);color:var(--red);
     font-size:12px;letter-spacing:.2em;padding:7px 18px;border-radius:3px;
     animation:apulse 1s infinite alternate;text-shadow:0 0 10px rgba(255,93,115,.6)}
@@ -69,12 +109,21 @@
   #prompt .pbar{height:5px;background:#0a1220;border:1px solid var(--line);border-radius:2px;margin-top:5px;overflow:hidden}
   #prompt .pbar>i{display:block;height:100%;width:0;background:var(--cyan)}
 
+  /* ---------- minigame overlay ---------- */
+  #minigame{position:fixed;inset:0;z-index:12;display:none;flex-direction:column;justify-content:center;
+    align-items:center;gap:12px;background:rgba(2,4,9,.82);backdrop-filter:blur(2px)}
+  #mgTitle{font-size:16px;letter-spacing:.35em;text-indent:.35em;color:var(--amber);
+    text-shadow:0 0 16px rgba(255,180,84,.5)}
+  #mgCanvas{border:1px solid var(--line);border-radius:4px;background:#070b14;cursor:crosshair;
+    box-shadow:0 0 40px rgba(84,224,255,.12)}
+  #mgHint{font-size:11px;letter-spacing:.18em;color:var(--dim)}
+  #mgHint b{color:var(--ink)}
+
   /* ---------- overlays ---------- */
   .overlay{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;
     align-items:center;gap:16px;z-index:10;text-align:center;padding:24px;
     background:radial-gradient(ellipse at center,rgba(4,6,13,.6) 0%,rgba(4,6,13,.94) 100%);
     backdrop-filter:blur(2px)}
-  /* intro gets a near-opaque backdrop so the live scene doesn't compete with the brief */
   #intro{background:radial-gradient(ellipse at center,rgba(4,6,13,.9) 0%,rgba(4,6,13,.985) 100%)}
   .hidden{display:none}
   h1{font-size:clamp(32px,6.5vw,60px);font-weight:700;letter-spacing:.32em;text-indent:.32em;
@@ -82,7 +131,7 @@
   h1.bad{color:var(--red);text-shadow:0 0 24px rgba(255,93,115,.5)}
   h1.good{color:var(--green);text-shadow:0 0 24px rgba(125,255,138,.45)}
   .sub{font-size:12px;letter-spacing:.4em;text-indent:.4em;color:var(--dim)}
-  .brief{max-width:560px;font-size:13px;line-height:1.9;color:var(--ink);letter-spacing:.04em}
+  .brief{max-width:600px;font-size:13px;line-height:1.9;color:var(--ink);letter-spacing:.04em}
   .brief em{color:var(--amber);font-style:normal}
   .controls{font-size:11px;line-height:2.2;color:var(--dim);letter-spacing:.08em}
   .controls b{color:var(--ink);font-weight:700}
@@ -92,34 +141,72 @@
   .bigbtn:hover{background:rgba(84,224,255,.12);box-shadow:0 0 28px rgba(84,224,255,.35)}
   .stats{display:flex;gap:26px;font-size:12px;color:var(--dim);letter-spacing:.1em}
   .stats b{display:block;font-size:22px;color:var(--ink);margin-top:4px;letter-spacing:.05em}
+  .payout{font-size:13px;line-height:2.1;color:var(--dim);letter-spacing:.08em;
+    background:rgba(6,10,18,.72);border:1px solid var(--line);border-radius:4px;padding:12px 26px}
+  .payout b{color:var(--green)}
+  .payout .total{font-size:17px;color:var(--green);text-shadow:0 0 14px rgba(125,255,138,.4)}
   #muteBtn{position:fixed;bottom:14px;right:16px;z-index:6;background:none;border:1px solid var(--line);
     color:var(--dim);font:inherit;font-size:10px;letter-spacing:.2em;padding:6px 11px;cursor:pointer;border-radius:3px}
   #muteBtn:hover{color:var(--ink);border-color:var(--dim)}
-  @media (prefers-reduced-motion:reduce){ .alert{animation:none} .bigbtn{transition:none} }
+  @media (prefers-reduced-motion:reduce){ .alert,#takeoverBtn{animation:none} .bigbtn{transition:none} }
   /* hide live HUD widgets while a full-screen menu overlay is up */
-  body.menu #hud, body.menu #missionTag, body.menu #crewbar, body.menu #prompt, body.menu #alerts{display:none}
+  body.menu #hud, body.menu #missionTag, body.menu #crewbar, body.menu #prompt,
+  body.menu #alerts, body.menu #takeoverBtn{display:none}
 </style>
 </head>
 <body class="menu">
 <canvas id="c"></canvas>
 
-<div id="missionTag">MISSION <b>RAIDERS OF SECTOR 7</b> &nbsp;·&nbsp; <span id="clock">00:00</span></div>
+<div id="missionTag">
+  <div>ROUTE 7 — <b>CRYO MEDS RUN</b> &nbsp;·&nbsp; <span id="clock">00:00</span></div>
+  <div id="voyageRow">
+    <div id="voyageBar"><i></i></div>
+    <span id="voyagePct">0%</span>
+  </div>
+  <div id="ctlRow">
+    <button class="ctlbtn" id="btnPause" title="Space / P">⏸ PAUSE</button>
+    <button class="ctlbtn spd" id="btnSpd1" data-spd="1" title="Z">1×</button>
+    <button class="ctlbtn spd" id="btnSpd2" data-spd="2" title="X">2×</button>
+    <button class="ctlbtn spd" id="btnSpd4" data-spd="4" title="C">4×</button>
+    <button class="ctlbtn mode" id="btnCruise" data-mode="cruise">CRUISE</button>
+    <button class="ctlbtn mode warn" id="btnCaution" data-mode="caution">CAUTION</button>
+    <button class="ctlbtn mode bad" id="btnEmergency" data-mode="emergency">EMERGENCY</button>
+  </div>
+</div>
+
+<button id="takeoverBtn">TAKE OVER [F]</button>
 
 <div id="hud">
-  <div class="panel">
-    <div class="plabel">SFSF FARER — HULL</div>
-    <div class="bar hull" id="hullBar"><i style="width:100%"></i></div>
-    <div class="pstat" id="hullTxt">20 / 20</div>
-    <div class="plabel" style="margin-top:6px">SHIELDS</div>
-    <div class="pips" id="shieldPips"></div>
-    <div class="pstat" id="sysTxt">ALL SYSTEMS NOMINAL</div>
+  <div>
+    <div class="panel">
+      <div class="plabel">SFSF FARER — HULL</div>
+      <div class="bar hull" id="hullBar"><i style="width:100%"></i></div>
+      <div class="pstat" id="hullTxt">20 / 20</div>
+      <div class="pstat" id="o2Txt" style="margin-top:4px">O₂ MIN 100%</div>
+      <div class="pstat" id="sysTxt" style="margin-top:4px">ALL SYSTEMS NOMINAL</div>
+    </div>
+    <div class="panel" id="powerPanel" style="margin-top:8px">
+      <div class="plabel">REACTOR POWER — CLICK ± TO ASSIGN</div>
+      <div class="prow" data-sys="engines"><span class="pname" style="color:#54e0ff">ENGINES</span>
+        <button class="pbtn" data-act="dec">−</button><span class="pdots"></span><button class="pbtn" data-act="inc">+</button></div>
+      <div class="prow" data-sys="chillers"><span class="pname" style="color:#7db4ff">CHILLERS</span>
+        <button class="pbtn" data-act="dec">−</button><span class="pdots"></span><button class="pbtn" data-act="inc">+</button></div>
+      <div class="prow" data-sys="lifesup"><span class="pname" style="color:#7dff8a">LIFE SUP</span>
+        <button class="pbtn" data-act="dec">−</button><span class="pdots"></span><button class="pbtn" data-act="inc">+</button></div>
+      <div class="prow" data-sys="sensors"><span class="pname" style="color:#c77dff">SENSORS</span>
+        <button class="pbtn" data-act="dec">−</button><span class="pdots"></span><button class="pbtn" data-act="inc">+</button></div>
+      <div id="freePwr">FREE BARS: 6 / 6</div>
+    </div>
   </div>
-  <div class="panel" id="enemyPanel">
-    <div class="plabel">RAIDER CRUISER “VULTURE”</div>
-    <div class="bar enemy" id="eHullBar"><i style="width:100%"></i></div>
-    <div class="pstat" id="eHullTxt">30 / 30</div>
-    <div class="pips" id="eShieldPips"></div>
-    <div class="pstat" id="eState">TARGETING…</div>
+  <div class="panel" id="cargoPanel">
+    <div class="plabel">CARGO — CRYO MEDS</div>
+    <div class="bar temp" id="tempBar"><i style="width:8%"></i></div>
+    <div class="pstat" id="tempTxt">-20.0°C — SAFE</div>
+    <div class="plabel" style="margin-top:6px">CRATES</div>
+    <div class="pips" id="cratePips"></div>
+    <div class="plabel" style="margin-top:6px">REACTOR HEAT</div>
+    <div class="bar heat" id="heatBar"><i style="width:20%"></i></div>
+    <div class="pstat" id="heatTxt">20%</div>
   </div>
 </div>
 
@@ -128,36 +215,46 @@
 <div id="prompt"></div>
 <button id="muteBtn">SOUND ON</button>
 
+<div id="minigame">
+  <div id="mgTitle"></div>
+  <canvas id="mgCanvas" width="520" height="320"></canvas>
+  <div id="mgHint"></div>
+</div>
+
 <div id="intro" class="overlay">
   <h1>SPACE FARER</h1>
-  <div class="sub">VERTICAL SLICE — RAIDERS OF SECTOR 7</div>
+  <div class="sub">VERTICAL SLICE — CRYO MEDS RUN</div>
   <div class="brief">
-    The pirate cruiser <em>VULTURE</em> has dropped into the sector and is shelling the colony.
-    Take the helm of the <em>FARER</em>. Man your stations, patch fires and hull breaches,
-    and repel boarders — then put the Vulture into the void.<br><br>
-    <em>You are the Captain.</em> Your three crew answer only to you.
+    Four crates of <em>cryo-med</em> are all that stand between the colony and outbreak.
+    Fly the <em>FARER</em> down Route 7: keep the cargo frozen, the reactor cool, and the
+    air breathable. Micrometeorites will breach the hull. Solar flares will cook the core.
+    <em>You are the Captain.</em> Your three crew answer only to you.<br><br>
+    Deliver at <em>100% voyage</em> with hull intact and meds unspoiled — the payout scales
+    with cargo integrity, hull left, and minigames mastered.
   </div>
   <div class="controls">
-    <b>WASD / ARROWS</b> — move &nbsp;·&nbsp; <b>E</b> (hold) — repair · extinguish · attack<br>
-    <b>CLICK</b> crew (or <b>1 2 3</b>) — select &nbsp;·&nbsp; <b>CLICK</b> station — send order<br>
-    <b>P / ESC</b> — pause &nbsp;·&nbsp; <b>M</b> — mute
+    <b>WASD / ARROWS</b> — move &nbsp;·&nbsp; <b>E</b> (hold) — weld · extinguish · repair<br>
+    <b>CLICK</b> crew (or <b>1 2 3</b>) — select &nbsp;·&nbsp; <b>CLICK</b> station/floor — order &nbsp;·&nbsp; <b>CLICK DOOR</b> — lock/unlock<br>
+    <b>SPACE / P</b> — pause &nbsp;·&nbsp; <b>Z X C</b> — 1× 2× 4× speed &nbsp;·&nbsp; <b>F</b> — take over a failing system<br>
+    <b>M</b> — mute &nbsp;·&nbsp; alert modes: <b>CRUISE / CAUTION / EMERGENCY</b> change crew behaviour
   </div>
   <button class="bigbtn" id="startBtn">BEGIN MISSION</button>
 </div>
 
 <div id="paused" class="overlay hidden">
   <h1 style="font-size:34px">PAUSED</h1>
-  <div class="sub">ORDERS CAN STILL BE GIVEN — PRESS P TO RESUME</div>
+  <div class="sub">ORDERS CAN STILL BE GIVEN — SPACE TO RESUME</div>
 </div>
 
 <div id="victory" class="overlay hidden">
-  <h1 class="good" id="vicTitle">SECTOR CLEARED</h1>
-  <div class="sub">THE VULTURE IS DESTROYED</div>
+  <h1 class="good">DELIVERY COMPLETE</h1>
+  <div class="sub">THE COLONY WILL LIVE TO SEE ANOTHER SEASON</div>
+  <div class="payout" id="payoutBox"></div>
   <div class="stats">
     <span>TIME<b id="stTime">—</b></span>
     <span>HULL<b id="stHull">—</b></span>
-    <span>BOARDERS REPELLED<b id="stBoard">—</b></span>
-    <span>FIRES OUT<b id="stFire">—</b></span>
+    <span>WELDS<b id="stWeld">—</b></span>
+    <span>MINIGAMES<b id="stMg">—</b></span>
   </div>
   <button class="bigbtn" id="vicBtn">FLY AGAIN</button>
 </div>
@@ -166,9 +263,9 @@
   <h1 class="bad" id="defTitle">SHIP LOST</h1>
   <div class="sub" id="defSub">THE FARER BREAKS APART</div>
   <div class="stats">
-    <span>TIME SURVIVED<b id="stTime2">—</b></span>
-    <span>ENEMY HULL LEFT<b id="stEhull">—</b></span>
-    <span>BOARDERS REPELLED<b id="stBoard2">—</b></span>
+    <span>TIME<b id="stTime2">—</b></span>
+    <span>VOYAGE<b id="stVoyage">—</b></span>
+    <span>CARGO INTACT<b id="stCargo2">—</b></span>
   </div>
   <button class="bigbtn" id="defBtn">RETRY MISSION</button>
 </div>
@@ -216,17 +313,21 @@ function noise(dur,gain,freq){
   src.connect(f); f.connect(g); g.connect(AC.destination); src.start(t);
 }
 const sfx = {
-  shoot(){ tone(880,220,0.08,'square',0.03); },
-  eshoot(){ tone(300,120,0.12,'sawtooth',0.035); },
   hit(){ tone(240,80,0.10,'sawtooth',0.06); },
-  shieldHit(){ tone(600,900,0.09,'sine',0.05); },
   boom(){ noise(0.32,0.22,900); tone(150,40,0.28,'triangle',0.12); },
   bigBoom(){ noise(0.6,0.3,500); tone(110,26,0.55,'triangle',0.18); },
   repair(){ tone(500,760,0.07,'sine',0.03); },
   fix(){ tone(620,990,0.14,'sine',0.06); },
   hurt(){ noise(0.2,0.2,1400); tone(200,60,0.22,'sawtooth',0.09); },
   alarm(){ tone(720,720,0.14,'square',0.04); setTimeout(()=>tone(560,560,0.16,'square',0.04),170); },
-  board(){ tone(180,60,0.4,'sawtooth',0.08); noise(0.3,0.15,700); },
+  warn(){ tone(400,900,0.25,'sine',0.05); },
+  breach(){ noise(0.4,0.25,600); tone(90,45,0.5,'sawtooth',0.1); },
+  flareSfx(){ noise(0.9,0.18,300); tone(70,120,0.7,'sawtooth',0.07); },
+  weld(){ noise(0.12,0.1,3200); },
+  lock(){ tone(500,240,0.09,'square',0.035); },
+  unlock(){ tone(240,500,0.09,'square',0.035); },
+  spoil(){ tone(600,180,0.4,'sawtooth',0.06); },
+  surge(){ tone(400,1200,0.25,'sine',0.06); setTimeout(()=>tone(600,1500,0.2,'sine',0.05),120); },
   ui(){ tone(1200,1600,0.05,'sine',0.025); },
   win(){ tone(520,780,0.14,'sine',0.07); setTimeout(()=>tone(780,1170,0.2,'sine',0.07),140); },
   lose(){ tone(320,40,0.9,'sawtooth',0.13); noise(0.8,0.2,400); },
@@ -237,42 +338,40 @@ let mutedEl = document.getElementById('muteBtn');
 function toggleMute(){ muted=!muted; mutedEl.textContent = muted?'SOUND OFF':'SOUND ON'; }
 mutedEl.addEventListener('click',()=>{ ensureAudio(); toggleMute(); });
 
-/* ================= world layout (world coords) ================= */
+/* ================= world layout (world coords — SAME as V1) ================= */
 /* iso projection: sx=(x-y)*K, sy=(x+y)*K2 - z */
 const ROOMS = {
   bridge:      {x:0,   y:0,   w:230, h:150, name:'BRIDGE',      floor:'#12233a', accent:'#54e0ff'},
-  weapons:     {x:230, y:0,   w:235, h:150, name:'WEAPONS',     floor:'#2a1a2e', accent:'#ff5d73'},
-  shields:     {x:465, y:0,   w:235, h:150, name:'SHIELDS',     floor:'#12303a', accent:'#54e0ff'},
+  sensors:     {x:230, y:0,   w:235, h:150, name:'SENSORS',     floor:'#2a1a2e', accent:'#ff5d73'},
+  coolant:     {x:465, y:0,   w:235, h:150, name:'COOLANT',     floor:'#12303a', accent:'#54e0ff'},
   corridor:    {x:0,   y:170, w:700, h:80,  name:'CORRIDOR',    floor:'#101826', accent:'#3a4a62'},
   engineering: {x:0,   y:270, w:230, h:160, name:'ENGINEERING', floor:'#2e2416', accent:'#ffb454'},
   medbay:      {x:230, y:270, w:235, h:160, name:'MEDBAY',      floor:'#12321e', accent:'#7dff8a'},
   cargo:       {x:465, y:270, w:235, h:160, name:'CARGO',       floor:'#241a30', accent:'#c77dff'}
 };
 const ROOM_IDS = Object.keys(ROOMS);
-const DOORS = [ /* gaps between rooms and corridor */
+const OUTER_ROOMS = ['cargo','sensors','coolant','engineering','medbay']; /* breach targets */
+const DOORS = [ /* gaps between rooms and corridor (same coords as V1) */
   {room:'bridge',      x:115, y:160},
-  {room:'weapons',     x:347, y:160},
-  {room:'shields',     x:582, y:160},
+  {room:'sensors',     x:347, y:160},
+  {room:'coolant',     x:582, y:160},
   {room:'engineering', x:115, y:260},
   {room:'medbay',      x:347, y:260},
   {room:'cargo',       x:582, y:260}
 ];
-const DOOR_RECTS = DOORS.map(d=>({x:d.x-26, y:d.room==='corridor'?0:0, w:52, h:0})); // computed below
-/* door gap rects: bridge/weapons/shields doors span y 150..170; bottom rooms y 250..270 */
 const DOOR_GAPS = [
   {x:115-26, y:148, w:52, h:24}, {x:347-26, y:148, w:52, h:24}, {x:582-26, y:148, w:52, h:24},
   {x:115-26, y:248, w:52, h:24}, {x:347-26, y:248, w:52, h:24}, {x:582-26, y:248, w:52, h:24}
 ];
 const roomCenter = id => { const r=ROOMS[id]; return {x:r.x+r.w/2, y:r.y+r.h/2}; };
-/* animated door entities — panels sit on the tall wall line of each doorway
-   (top rooms: corridor north wall y=170; bottom rooms: their own north wall y=270) */
+/* animated + lockable door entities (same positions as V1) */
 const DOOR_ENTITIES = [
-  {x:115, wallY:170, w:52, open:0, hold:0, state:'idle'},
-  {x:347, wallY:170, w:52, open:0, hold:0, state:'idle'},
-  {x:582, wallY:170, w:52, open:0, hold:0, state:'idle'},
-  {x:115, wallY:270, w:52, open:0, hold:0, state:'idle'},
-  {x:347, wallY:270, w:52, open:0, hold:0, state:'idle'},
-  {x:582, wallY:270, w:52, open:0, hold:0, state:'idle'}
+  {x:115, wallY:170, w:52, open:0, hold:0, state:'idle', locked:false, auto:false},
+  {x:347, wallY:170, w:52, open:0, hold:0, state:'idle', locked:false, auto:false},
+  {x:582, wallY:170, w:52, open:0, hold:0, state:'idle', locked:false, auto:false},
+  {x:115, wallY:270, w:52, open:0, hold:0, state:'idle', locked:false, auto:false},
+  {x:347, wallY:270, w:52, open:0, hold:0, state:'idle', locked:false, auto:false},
+  {x:582, wallY:270, w:52, open:0, hold:0, state:'idle', locked:false, auto:false}
 ];
 const roomAt = (x,y)=>{ for (const id of ROOM_IDS){ const r=ROOMS[id];
   if (x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h) return id; } return null; };
@@ -280,47 +379,62 @@ const roomAt = (x,y)=>{ for (const id of ROOM_IDS){ const r=ROOMS[id];
 function walkable(x,y,pad=0){
   const test=(r)=> x>=r.x+pad && x<=r.x+r.w-pad && y>=r.y+pad && y<=r.y+r.h-pad;
   for (const id of ROOM_IDS) if (test(ROOMS[id])) return true;
-  for (const g of DOOR_GAPS) if (x>=g.x && x<=g.x+g.w && y>=g.y-6 && y<=g.y+g.h+6) return true;
+  for (let i=0;i<DOOR_GAPS.length;i++){
+    if (DOOR_ENTITIES[i].locked) continue;      /* locked doors block passage */
+    const g=DOOR_GAPS[i];
+    if (x>=g.x && x<=g.x+g.w && y>=g.y-6 && y<=g.y+g.h+6) return true;
+  }
   return false;
 }
 
-/* stations */
+/* stations — weapons->sensors, shields->coolant, medbay->life support */
 const STATIONS = [
-  {id:'helm',     room:'bridge',      x:115, y:52,  sys:'helm'},
-  {id:'weapons',  room:'weapons',     x:347, y:52,  sys:'weapons'},
-  {id:'shields',  room:'shields',     x:582, y:52,  sys:'shields'},
-  {id:'reactor',  room:'engineering', x:115, y:330, sys:'engineering'},
-  {id:'medbay',   room:'medbay',      x:347, y:330, sys:'medbay'}
+  {id:'helm',        room:'bridge',      x:115, y:52,  sys:'helm'},
+  {id:'sensors',     room:'sensors',     x:347, y:52,  sys:'sensors'},
+  {id:'coolant',     room:'coolant',     x:582, y:52,  sys:'coolant'},
+  {id:'reactor',     room:'engineering', x:115, y:330, sys:'engineering'},
+  {id:'lifesupport', room:'medbay',      x:347, y:330, sys:'lifesupport'}
 ];
-const AIRLOCK = {x:582, y:400};
+/* cryo-med crates in the cargo hold (world coords, 2x2) */
+const CRATE_POS = [
+  {x:530, y:322}, {x:600, y:322},
+  {x:530, y:388}, {x:600, y:388}
+];
 
 /* ================= game state ================= */
 const CREW_DEFS = [
-  {name:'YOU',  role:'CAPTAIN', color:'#54e0ff', room:'bridge',      sx:128, sy:90,  player:true},
-  {name:'NOVA', role:'ENGINEER',color:'#ffb454', room:'engineering', sx:115, sy:296},
-  {name:'REX',  role:'GUNNER',  color:'#ff5d73', room:'weapons',     sx:347, sy:88},
-  {name:'JUNO', role:'MEDIC',   color:'#7dff8a', room:'medbay',      sx:347, sy:296}
+  {name:'YOU',  role:'CAPTAIN',    color:'#54e0ff', room:'bridge',      sx:128, sy:90,  player:true},
+  {name:'NOVA', role:'ENGINEER',   color:'#ffb454', room:'engineering', sx:115, sy:296},
+  {name:'REX',  role:'SENSOR TECH',color:'#ff5d73', room:'sensors',     sx:347, sy:88},
+  {name:'JUNO', role:'LIFE SUP',   color:'#7dff8a', room:'medbay',      sx:347, sy:296}
 ];
+const POWER_MAX = {engines:2, chillers:2, lifesup:2, sensors:1};
+const POWER_COLORS = {engines:'#54e0ff', chillers:'#7db4ff', lifesup:'#7dff8a', sensors:'#c77dff'};
 let G = null;
 function newGame(){
   const ship = {
     hull:20, maxHull:20,
-    shields:4, maxShields:6,
+    power:{alloc:{engines:0, chillers:0, lifesup:0, sensors:0}},
+    surge:0,               /* seconds of +1 bonus bar from LOAD BALANCE */
+    tempPowerLossT:0,      /* seconds of -1 bar from reactor overheating */
+    reactorHeat:20,        /* 0..100 */
     systems:{
       helm:       {hp:6, max:6},
-      weapons:    {hp:6, max:6},
-      shields:    {hp:6, max:6},
+      sensors:    {hp:6, max:6},
+      coolant:    {hp:6, max:6},
       engineering:{hp:6, max:6},
-      medbay:     {hp:6, max:6}
-    }
+      lifesupport:{hp:6, max:6}
+    },
+    o2:{bridge:100, sensors:100, coolant:100, corridor:100, engineering:100, medbay:100, cargo:100}
   };
   const crew = CREW_DEFS.map((d,i)=>({
     idx:i, name:d.name, role:d.role, color:d.color, player:!!d.player,
     x:d.sx, y:d.sy, hp:12, maxHp:12, alive:true,
-    state:'station',            // station | move | fight | heal | dead
-    order:null,                 // {type:'station',station} | {type:'goto',x,y,room}
+    state:'station',            // station | move | weld | extinguish | heal | dead
+    order:null,                 // {type:'station',station} | {type:'goto',x,y} | {type:'heal',st}
+    autoTask:null,              // EMERGENCY dispatch: {type:'breach'|'fire'|'heat', ref}
     path:null, pathI:0, stuckT:0,
-    atkCool:0, bob:rnd(6.28), healT:0,
+    workT:0, bob:rnd(6.28), healT:0, extT:0, repT:0, weldT:0,
     homeRoom:d.room
   }));
   G = {
@@ -328,24 +442,19 @@ function newGame(){
     t:0, shake:0,
     ship, crew,
     selected:-1,
-    fires:[],                   // {x,y,room,t}
-    boarders:[],                // {x,y,hp,atkCool,target,state,bob}
-    eprojs:[],                  // enemy shots {x,y(scr),tx,ty,room,t}
-    pprojs:[],                  // player shots (screen space)
+    voyage:0,                   // 0..100 %
+    cargo:{temp:-20, crates:CRATE_POS.map(()=>({integrity:100}))},
+    breaches:[],                // {room,x,y,t,weldT}
+    fires:[],                   // {x,y,room,t,tick}
     parts:[], floats:[],
-    telegraphs:[],              // {room,x,y,t}
-    enemy:{
-      name:'VULTURE', hp:30, maxHp:30, shields:3, maxShields:3,
-      volleyT:5, shieldRegenT:0, alive:true, hitFlash:0, bob:rnd(6.28),
-      boardDone:false, state:'TARGETING…'
-    },
-    weaponCool:0,
-    stats:{boarders:0, fires:0, repairs:0, shotsFired:0, shotsHit:0},
-    alertQ:[], alertT:0,
-    boarderWaveDone:false,
-    overT:0
+    hazard:{breachT:rnd(16,26), flareT:rnd(40,55), warn:null},
+    alertMode:'cruise',         // cruise | caution | emergency
+    speed:1,                    // 1 | 2 | 4  (pause is a phase)
+    mg:null,                    // active minigame state
+    stats:{fires:0, repairs:0, welds:0, minigames:0, breaches:0},
+    endSeq:null
   };
-  for (const d of DOOR_ENTITIES){ d.open=0; d.hold=0; d.state='idle'; }
+  for (const d of DOOR_ENTITIES){ d.open=0; d.hold=0; d.state='idle'; d.locked=false; d.auto=false; }
   return G;
 }
 newGame();
@@ -353,18 +462,17 @@ newGame();
 /* ================= projection / camera ================= */
 const ISO = {s:1, ox:0, oy:0};
 function fitCamera(){
-  /* ship world bounds -> iso extents */
+  /* ship world bounds -> iso extents; ship now uses the full frame (no enemy) */
   const xs=[0,700], ys=[0,430];
   const minSx=(Math.min(...xs)-Math.max(...ys))*0.866;
   const maxSx=(Math.max(...xs)-Math.min(...ys))*0.866;
   const minSy=(Math.min(...xs)+Math.min(...ys))*0.5;
   const maxSy=(Math.max(...xs)+Math.max(...ys))*0.5;
   const wSpan=(maxSx-minSx), hSpan=(maxSy-minSy);
-  /* reserve right 30% for enemy ship, top 90px for HUD, bottom 90px for crew bar */
-  const availW=W*0.70, availH=H-190;
+  const availW=W*0.86, availH=H-210;
   ISO.s = Math.min(availW/wSpan, availH/hSpan, 1.05);
-  ISO.ox = W*0.36 - (minSx+maxSx)/2*ISO.s;
-  ISO.oy = 100 + (H-200)/2 - (minSy+maxSy)/2*ISO.s;
+  ISO.ox = W*0.5 - (minSx+maxSx)/2*ISO.s;
+  ISO.oy = 110 + (H-230)/2 - (minSy+maxSy)/2*ISO.s;
 }
 function proj(x,y,z=0){
   return {
@@ -372,104 +480,10 @@ function proj(x,y,z=0){
     y:(x+y)*0.5*ISO.s + ISO.oy - z*ISO.s
   };
 }
-function unproj(sx,sy){
-  const a=(sx-ISO.ox)/ISO.s, b=(sy-ISO.oy)/ISO.s;
-  return { x:(a/0.866 + b)/1, y:(b - a/0.866)/1 };
-}
-/* fix unproj: solve x-y = a/0.866 ; x+y = b */
 function screenToWorld(sx,sy){
   const a=(sx-ISO.ox)/ISO.s/0.866;   // x - y
   const b=(sy-ISO.oy)/ISO.s;          // x + y
   return { x:(a+b)/2, y:(b-a)/2 };
-}
-const enemyScreen = ()=>({ x:W*0.84, y:H*0.24 + Math.sin(G.enemy.bob)*8 });
-
-/* ================= input ================= */
-const keys = {};
-window.addEventListener('keydown', e=>{
-  const k = e.key.toLowerCase();
-  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
-  keys[k] = true;
-  if (k==='m') toggleMute();
-  if ((k==='p'||k==='escape') && (G.phase==='play'||G.phase==='paused')) togglePause();
-  if (k==='enter' && G.phase==='intro') startGame();
-  if (G.phase==='play'||G.phase==='paused'){
-    if (k==='1') selectCrew(1);
-    if (k==='2') selectCrew(2);
-    if (k==='3') selectCrew(3);
-    if (k==='e' && G.phase==='play') tryPlayerAttack();
-  }
-});
-window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=false; });
-
-function selectCrew(i){
-  const c = G.crew[i];
-  if (!c || !c.alive) return;
-  G.selected = (G.selected===i ? -1 : i);
-  sfx.ui();
-  syncChips();
-}
-
-cvs.addEventListener('mousedown', e=>{
-  ensureAudio();
-  if (G.phase!=='play' && G.phase!=='paused') return;
-  const mx=e.clientX, my=e.clientY;
-  /* click on crew? */
-  let hitCrew=-1;
-  for (const c of G.crew){
-    if (!c.alive) continue;
-    const p=proj(c.x,c.y,14);
-    if (dist(mx,my,p.x,p.y)<24){ hitCrew=c.idx; break; }
-  }
-  if (hitCrew>=0){ selectCrew(hitCrew); return; }
-  /* click on station? -> order selected crew */
-  for (const st of STATIONS){
-    const p=proj(st.x,st.y,12);
-    if (dist(mx,my,p.x,p.y)<30){
-      if (G.selected>=0) orderToStation(G.selected, st);
-      return;
-    }
-  }
-  /* click floor -> move order */
-  const w = screenToWorld(mx,my);
-  if (walkable(w.x,w.y,12) && G.selected>=0){
-    orderToGoto(G.selected, w.x, w.y);
-  }
-});
-
-function orderToStation(i, st){
-  const c=G.crew[i];
-  if (!c.alive || c.player) return;
-  const dy = st.y<200 ? 36 : -36;
-  const pts = pathTo(c.x,c.y, st.x, st.y+dy);
-  c.order={type:'station', st};
-  c.path=pts; c.pathI=0; c.state='move'; c.stuckT=0;
-  sfx.ui();
-}
-function orderToGoto(i, x, y){
-  const c=G.crew[i];
-  if (!c.alive || c.player) return;
-  c.order={type:'goto', x, y};
-  c.path=pathTo(c.x,c.y,x,y); c.pathI=0; c.state='move'; c.stuckT=0;
-  sfx.ui();
-}
-
-function togglePause(){
-  if (G.phase==='play'){ G.phase='paused'; document.getElementById('paused').classList.remove('hidden'); }
-  else if (G.phase==='paused'){ G.phase='play'; document.getElementById('paused').classList.add('hidden'); }
-}
-
-/* ================= pathfinding ================= */
-function roomOf(x,y){ return roomAt(x,y) || 'corridor'; }
-function pathTo(fx,fy,tx,ty){
-  const fr=roomOf(fx,fy), tr=roomOf(tx,ty);
-  if (fr===tr) return [{x:tx,y:ty}];
-  const doorOf=id=>DOORS.find(d=>d.room===id);
-  const pts=[];
-  if (fr!=='corridor'){ const d=doorOf(fr); pts.push({x:d.x,y:d.y},{x:d.x,y:210}); }
-  if (tr!=='corridor'){ const d=doorOf(tr); pts.push({x:d.x,y:210},{x:d.x,y:d.y}); }
-  pts.push({x:tx,y:ty});
-  return pts;
 }
 
 /* ================= fx helpers ================= */
@@ -480,9 +494,13 @@ function burst(x,y,color,n,power){
       life:0.4+rnd(0.5), max:0.9, s:1+rnd(2.5), color});
   }
 }
-function floatTxt(x,y,txt,color){ G.floats.push({x,y,txt,color,life:1.1}); }
 /* world-coord burst: projects to screen first */
 function burstW(x,y,color,n,power){ const p=proj(x,y,8); burst(p.x+rnd(-6,6),p.y+rnd(-4,4),color,n,power); }
+/* world-coord float text — signature (x, y, txt, color), projects internally */
+function floatTxt(wx,wy,txt,color){
+  const p=proj(wx,wy,20);
+  G.floats.push({x:p.x,y:p.y,txt,color,life:1.1});
+}
 const alertsEl=document.getElementById('alerts');
 function alertMsg(txt, kind='bad', dur=4){
   const el=document.createElement('div');
@@ -493,9 +511,57 @@ function alertMsg(txt, kind='bad', dur=4){
   setTimeout(()=>{ if(el.parentNode) el.parentNode.removeChild(el); }, dur*1000);
 }
 
-/* ================= manning & system helpers ================= */
+/* ================= power ================= */
+function powerAvailable(){
+  let avail = 6;
+  const eng = G.ship.systems.engineering;
+  if (eng.hp<=0) avail -= 2; else if (eng.hp<=eng.max*0.5) avail -= 1;
+  if (G.ship.tempPowerLossT>0) avail -= 1;
+  if (G.ship.surge>0) avail += 1;
+  return Math.max(0, avail);
+}
+function powerUsed(){
+  const a=G.ship.power.alloc;
+  return a.engines+a.chillers+a.lifesup+a.sensors;
+}
+function powerFree(){ return powerAvailable()-powerUsed(); }
+/* when available power drops (damage/overheat), shed the least-critical allocations */
+function clampAlloc(){
+  const order=['sensors','lifesup','chillers','engines'];
+  const a=G.ship.power.alloc;
+  while (powerUsed()>powerAvailable()){
+    let shed=false;
+    for (const k of order){ if (a[k]>0){ a[k]--; shed=true; break; } }
+    if (!shed) break;
+  }
+}
+function allocPower(sys, delta){
+  const a=G.ship.power.alloc;
+  if (delta>0){
+    if (powerFree()>0 && a[sys]<POWER_MAX[sys]){ a[sys]++; sfx.ui(); }
+  } else {
+    if (a[sys]>0){ a[sys]--; sfx.ui(); }
+  }
+  syncPowerPanel();
+}
+
+/* ================= system helpers ================= */
+function sysState(key){
+  const s=G.ship.systems[key];
+  if (s.hp<=0) return 'offline';
+  if (s.hp<=s.max*0.5) return 'damaged';
+  return 'ok';
+}
+function damageSystem(key, amt){
+  const s=G.ship.systems[key];
+  if (!s) return;
+  const was=s.hp;
+  s.hp=clamp(s.hp-amt,0,s.max);
+  if (was>0 && s.hp<=0){ alertMsg(key.toUpperCase()+' OFFLINE'); clampAlloc(); }
+  else if (was>s.max*0.5 && s.hp<=s.max*0.5){ alertMsg(key.toUpperCase()+' DAMAGED','bad',2.5); clampAlloc(); }
+}
 function mannedMap(){
-  const m={helm:false,weapons:false,shields:false,engineering:false,medbay:false};
+  const m={helm:false,sensors:false,coolant:false,engineering:false,lifesupport:false};
   for (const c of G.crew) c.manning=null;
   for (const st of STATIONS){
     for (const c of G.crew){
@@ -504,24 +570,363 @@ function mannedMap(){
   }
   return m;
 }
-function sysState(key){
-  const s=G.ship.systems[key];
-  if (s.hp<=0) return 'offline';
-  if (s.hp<=s.max*0.5) return 'damaged';
-  return 'ok';
+function sensorsAlerts(){
+  return G.ship.power.alloc.sensors>0 && G.ship.systems.sensors.hp>0;
 }
-function damageSystem(key, amt, roomId){
-  const s=G.ship.systems[key];
-  if (!s) return;
-  const was=s.hp;
-  s.hp=clamp(s.hp-amt,0,s.max);
-  if (was>0 && s.hp<=0) alertMsg(key.toUpperCase()+' OFFLINE');
-  else if (was>s.max*0.5 && s.hp<=s.max*0.5) alertMsg(key.toUpperCase()+' DAMAGED','bad',2.5);
+function cargoIntact(){
+  const cs=G.cargo.crates;
+  return cs.reduce((s,c)=>s+c.integrity,0)/cs.length;
 }
 
-/* ================= update: player ================= */
+/* ================= pathfinding (locked-door aware) ================= */
+function roomOf(x,y){ return roomAt(x,y) || 'corridor'; }
+function doorIndexOfRoom(id){ return DOORS.findIndex(d=>d.room===id); }
+function pathTo(fx,fy,tx,ty){
+  const fr=roomOf(fx,fy), tr=roomOf(tx,ty);
+  if (fr===tr) return [{x:tx,y:ty}];
+  /* a locked door on either side makes the route impossible */
+  for (const id of [fr,tr]){
+    if (id==='corridor') continue;
+    const di=doorIndexOfRoom(id);
+    if (di>=0 && DOOR_ENTITIES[di].locked) return null;
+  }
+  const doorOf=id=>DOORS[doorIndexOfRoom(id)];
+  const pts=[];
+  if (fr!=='corridor'){ const d=doorOf(fr); pts.push({x:d.x,y:d.y},{x:d.x,y:210}); }
+  if (tr!=='corridor'){ const d=doorOf(tr); pts.push({x:d.x,y:210},{x:d.x,y:d.y}); }
+  pts.push({x:tx,y:ty});
+  return pts;
+}
+
+/* ================= orders ================= */
+function orderToStation(i, st){
+  const c=G.crew[i];
+  if (!c || !c.alive || c.player) return;      /* the Captain never takes AI orders */
+  const dy = st.y<200 ? 36 : -36;
+  const pts = pathTo(c.x,c.y, st.x, st.y+dy);
+  if (!pts){ alertMsg('DOOR LOCKED — ROUTE BLOCKED','bad',2); floatTxt(c.x,c.y,'SEALED','#ff5d73'); return; }
+  c.order={type:'station', st};
+  c.autoTask=null;
+  c.path=pts; c.pathI=0; c.state='move'; c.stuckT=0; c.workT=0;
+  sfx.ui();
+}
+function orderToGoto(i, x, y){
+  const c=G.crew[i];
+  if (!c || !c.alive || c.player) return;
+  const pts = pathTo(c.x,c.y,x,y);
+  if (!pts){ alertMsg('DOOR LOCKED — ROUTE BLOCKED','bad',2); floatTxt(c.x,c.y,'SEALED','#ff5d73'); return; }
+  c.order={type:'goto', x, y};
+  c.autoTask=null;
+  c.path=pts; c.pathI=0; c.state='move'; c.stuckT=0; c.workT=0;
+  sfx.ui();
+}
+
+/* ================= crew ================= */
+function crewDie(c){
+  if (!c.alive) return;
+  c.alive=false; c.state='dead'; c.hp=0;
+  burstW(c.x,c.y,c.color,18,3);
+  sfx.hurt();
+  alertMsg(c.name+' IS DEAD');
+  syncChips();
+  if (c.player) startDefeat('CAPTAIN DOWN','THE FARER LOSES ITS COMMAND');
+  else if (G.crew.every(x=>!x.alive)) startDefeat('CREW LOST','NO ONE LEFT TO RUN THE SHIP');
+}
+function crewEnvTick(c,dt){
+  /* low O2 hurts anyone breathing it */
+  const room=roomOf(c.x,c.y);
+  const o2=G.ship.o2[room];
+  if (o2!==undefined && o2<25){
+    c.hp-=1.0*dt;
+    if (Math.random()<dt*2) burstW(c.x,c.y,'#9fdcff',1,0.8);
+    if (c.hp<=0){ crewDie(c); return; }
+  }
+  /* medbay healing (life support system online) */
+  const ls=G.ship.systems.lifesupport;
+  if (ls.hp>0 && room==='medbay' && c.hp<c.maxHp){
+    c.hp=clamp(c.hp+1.3*dt*(ls.hp<ls.max*0.5?0.5:1),0,c.maxHp);
+    c.healT=(c.healT||0)+dt;
+  }
+}
+function aiSpeed(){ return (G.alertMode==='cruise') ? 125 : 144; }
+function sendHome(c){
+  const st=STATIONS.find(s=>s.room===c.homeRoom);
+  c.autoTask=null;
+  if (!st){ c.order=null; c.state='station'; c.path=null; return; }
+  const dy=st.y<200?36:-36;
+  const pts=pathTo(c.x,c.y,st.x,st.y+dy);
+  if (!pts){ c.order=null; c.path=null; c.state='station'; return; }
+  c.order={type:'station',st};
+  c.path=pts; c.pathI=0; c.state='move'; c.stuckT=0;
+}
+function updateCrewAI(c,dt){
+  if (!c.alive) return;
+  c.bob+=dt*6;
+  crewEnvTick(c,dt);
+  if (!c.alive) return;
+  /* self-preservation: wounded crew head for the medbay */
+  if (c.hp<c.maxHp*0.34 && c.state!=='heal' && (!c.order||c.order.type!=='station')){
+    const st=STATIONS.find(s=>s.sys==='lifesupport');
+    const dy=st.y<200?36:-36;
+    c.order={type:'heal',st};
+    c.autoTask=null;
+    c.path=pathTo(c.x,c.y,st.x,st.y+dy); c.pathI=0; c.state='move'; c.workT=0;
+  }
+  /* EMERGENCY auto-task: work the hazard when close */
+  if (c.autoTask && c.state==='move' && c.path && c.pathI>=c.path.length){
+    const t=c.autoTask;
+    if (t.type==='breach'){ c.state='weld'; }
+    else if (t.type==='fire'){ c.state='extinguish'; }
+  }
+  if (c.autoTask && (c.state==='weld'||c.state==='extinguish')){
+    c.workT+=dt;
+    const dur = c.state==='weld'?5.0:3.5;
+    if (Math.random()<dt*16) burstW(c.x+rnd(-8,8),c.y+rnd(-8,8), c.state==='weld'?'#9fdcff':'#bfe8ff',1,1);
+    if (c.state==='weld' && Math.random()<dt*8) sfx.weld();
+    if (c.workT>=dur){
+      if (c.state==='weld'){
+        const b=c.autoTask.ref;
+        if (G.breaches.includes(b)) sealBreach(b);
+      } else {
+        const f=c.autoTask.ref;
+        if (G.fires.includes(f)) extinguishFire(f);
+      }
+      sendHome(c);
+    }
+    return;   /* working — no pathing */
+  }
+  /* movement along path */
+  if (c.state==='move' && c.path){
+    if (c.pathI>=c.path.length){
+      c.path=null;
+      if (c.order&&c.order.type==='heal') c.state='heal';
+      else if (c.order&&c.order.type==='station') c.state='station';
+      else c.state='station';       /* goto arrived: idle here */
+      c.order=null;
+    } else {
+      const wp=c.path[c.pathI];
+      const d=dist(c.x,c.y,wp.x,wp.y);
+      const px=c.x, py=c.y;
+      if (d<7){ c.pathI++; }
+      else {
+        const spd=aiSpeed();
+        c.x+=(wp.x-c.x)/d*spd*dt;
+        c.y+=(wp.y-c.y)/d*spd*dt;
+        c.stuckT = (dist(px,py,c.x,c.y)<spd*dt*0.3) ? c.stuckT+dt : 0;
+        if (c.stuckT>1.2){ c.pathI++; c.stuckT=0; } /* nudge past obstacle */
+      }
+    }
+  }
+}
+
+/* ================= hazards: breaches & flares ================= */
+function breachPoint(room){
+  const r=ROOMS[room];
+  const topRow = r.y===0;
+  const y = topRow ? r.y+14 : r.y+r.h-14;
+  return {x: rnd(r.x+30, r.x+r.w-30), y};
+}
+function spawnBreach(room){
+  if (G.breaches.length>=3) return false;
+  room = room || pick(OUTER_ROOMS);
+  const p = breachPoint(room);
+  G.breaches.push({room, x:p.x, y:p.y, t:0, weldT:0});
+  G.stats.breaches++;
+  sfx.breach();
+  G.shake=Math.max(G.shake,9);
+  alertMsg('HULL BREACH — '+ROOMS[room].name);
+  burstW(p.x,p.y,'#9fdcff',14,2.5);
+  /* the impact itself costs hull */
+  G.ship.hull-=1;
+  floatTxt(p.x,p.y,'HULL -1','#ff5d73');
+  if (G.ship.hull<=0){ G.ship.hull=0; startDefeat('SHIP LOST','THE IMPACT TORE THE FARER APART'); return true; }
+  if (Math.random()<0.2 && !G.fires.some(f=>f.room===room)) spawnFire(room);
+  return true;
+}
+function spawnFire(room){
+  const c0=roomCenter(room);
+  G.fires.push({x:c0.x+rnd(-30,30), y:c0.y+rnd(-24,24), room, t:0, tick:0});
+}
+function sealBreach(b){
+  const i=G.breaches.indexOf(b);
+  if (i<0) return;
+  G.breaches.splice(i,1);
+  G.stats.welds++;
+  sfx.fix();
+  burstW(b.x,b.y,'#7dff8a',10,2);
+  floatTxt(b.x,b.y,'BREACH SEALED','#7dff8a');
+}
+function extinguishFire(f){
+  const i=G.fires.indexOf(f);
+  if (i<0) return;
+  G.fires.splice(i,1);
+  G.stats.fires++;
+  sfx.fix();
+  floatTxt(f.x,f.y,'FIRE OUT','#7dff8a');
+}
+function reactorOverheat(){
+  G.ship.reactorHeat=55;
+  damageSystem('engineering',2);
+  G.ship.tempPowerLossT=20;
+  sfx.alarm();
+  G.shake=Math.max(G.shake,12);
+  alertMsg('REACTOR OVERHEAT — POWER LOSS');
+  if (Math.random()<0.25 && !G.fires.some(f=>f.room==='engineering')) spawnFire('engineering');
+}
+function updateHazards(dt){
+  const hz=G.hazard;
+  /* pending warning countdown -> impact */
+  if (hz.warn){
+    hz.warn.t-=dt;
+    if (hz.warn.t<=0){
+      const w=hz.warn; hz.warn=null;
+      if (w.type==='breach') spawnBreach(w.room);
+      else { /* flare impact */
+        G.ship.reactorHeat+=35;
+        sfx.flareSfx();
+        G.shake=Math.max(G.shake,10);
+        alertMsg('SOLAR FLARE — REACTOR HEAT SPIKE');
+        if (G.ship.reactorHeat>=100) reactorOverheat();
+      }
+    }
+    return;   /* one hazard in the pipeline at a time */
+  }
+  const sens=sensorsAlerts();
+  hz.breachT-=dt;
+  if (hz.breachT<=0){
+    hz.breachT=rnd(22,38);
+    if (G.breaches.length<3){
+      const room=pick(OUTER_ROOMS);
+      if (sens){
+        hz.warn={type:'breach', room, t:6};
+        alertMsg('MICROMETEORITE INBOUND — '+ROOMS[room].name,'info',5);
+        sfx.warn();
+      } else spawnBreach(room);
+    }
+  }
+  hz.flareT-=dt;
+  if (hz.flareT<=0 && !hz.warn){
+    hz.flareT=rnd(45,70);
+    if (sens){
+      hz.warn={type:'flare', t:6};
+      alertMsg('SOLAR FLARE IMMINENT — REACTOR HEAT SPIKE','info',5);
+      sfx.warn();
+    } else {
+      G.ship.reactorHeat+=35;
+      sfx.flareSfx();
+      G.shake=Math.max(G.shake,10);
+      alertMsg('SOLAR FLARE — REACTOR HEAT SPIKE');
+      if (G.ship.reactorHeat>=100) reactorOverheat();
+    }
+  }
+}
+
+/* ================= O2 ================= */
+let o2EqT=0;
+function updateO2(dt){
+  const sh=G.ship;
+  /* drains: breaches (fast) and fires (mild) */
+  for (const b of G.breaches) sh.o2[b.room]-=8*dt;
+  for (const f of G.fires) sh.o2[f.room]-=1.5*dt;
+  /* restoration: LIFE SUP bars (offline system = no restore) */
+  const ls=sh.systems.lifesupport;
+  if (ls.hp>0){
+    const rate=sh.power.alloc.lifesup*1.1*(ls.hp<ls.max*0.5?0.5:1);
+    if (rate>0){
+      for (const id of ROOM_IDS){
+        if (sh.o2[id]<100) sh.o2[id]=Math.min(100, sh.o2[id]+rate*dt);
+      }
+    }
+  }
+  /* equalization through unlocked doors (rooms <-> corridor) */
+  o2EqT-=dt;
+  if (o2EqT<=0){
+    o2EqT=0.5;
+    for (let i=0;i<DOORS.length;i++){
+      if (DOOR_ENTITIES[i].locked) continue;
+      const room=DOORS[i].room;
+      const diff=sh.o2[room]-sh.o2.corridor;
+      sh.o2[room]-=diff*0.12;
+      sh.o2.corridor+=diff*0.12;
+    }
+  }
+  for (const id of ROOM_IDS) sh.o2[id]=clamp(sh.o2[id],0,100);
+}
+
+/* ================= cargo ================= */
+function updateCargo(dt){
+  const cg=G.cargo, sh=G.ship;
+  const alloc=sh.power.alloc;
+  let warm=0.25;
+  if (alloc.chillers===0) warm+=0.30;
+  const cargoBad = cg.temp>-25 && (sh.o2.cargo<40 || G.breaches.some(b=>b.room==='cargo'));
+  if (sh.o2.cargo<40 || G.breaches.some(b=>b.room==='cargo')) warm+=0.40;
+  const cool=alloc.chillers*0.5;
+  cg.temp=clamp(cg.temp+(warm-cool)*dt, -25, 30);
+  /* crate spoilage by zone */
+  let rate=0;
+  if (cg.temp>=10) rate=3.0;
+  else if (cg.temp>=0) rate=0.8;
+  if (rate>0){
+    for (const c of cg.crates) c.integrity=clamp(c.integrity-rate*dt,0,100);
+  }
+  /* zone-crossing alerts */
+  if (cg.temp>=0 && !cg.warned0){ cg.warned0=true; alertMsg('CARGO TEMPERATURE RISING','bad',3); sfx.spoil(); }
+  if (cg.temp<0) cg.warned0=false;
+  if (cg.temp>=10 && !cg.warned10){ cg.warned10=true; alertMsg('CRATES SPOILING'); sfx.spoil(); }
+  if (cg.temp<10) cg.warned10=false;
+}
+
+/* ================= reactor & voyage ================= */
+function updateReactor(dt, manned){
+  const sh=G.ship;
+  sh.reactorHeat += sh.power.alloc.engines*1.2*dt;      /* engines make heat */
+  sh.reactorHeat -= 1.2*dt;                              /* passive cooling */
+  const cs=sh.systems.coolant;
+  if (manned.coolant && cs.hp>0) sh.reactorHeat -= (cs.hp>cs.max*0.5?4:2)*dt;
+  sh.reactorHeat=clamp(sh.reactorHeat,0,100);
+  if (sh.reactorHeat>=100) reactorOverheat();
+  sh.tempPowerLossT=Math.max(0,sh.tempPowerLossT-dt);
+  sh.surge=Math.max(0,sh.surge-dt);
+}
+function updateVoyage(dt, manned){
+  if (G.endSeq) return;
+  const helmOk = G.ship.systems.helm.hp>0 && manned.helm;
+  const rate=(G.ship.power.alloc.engines/2)*0.55*(helmOk?1.15:1);
+  G.voyage=clamp(G.voyage+rate*dt, 0, 100);
+  if (G.voyage>=100){
+    if (G.ship.hull>0 && cargoIntact()>0) startVictory();
+    else startDefeat('CARGO SPOILED','THE MEDS ARE WORTHLESS — NO PAYOUT');
+  }
+}
+
+/* ================= fires ================= */
+function updateFires(dt){
+  for (const f of G.fires){
+    f.t+=dt;
+    f.tick=(f.tick||0)+dt;
+    if (f.tick>=1){
+      f.tick=0;
+      const st=STATIONS.find(s=>s.room===f.room);
+      if (st) damageSystem(st.sys, 0.7);
+      for (const c of G.crew){
+        if (c.alive && roomOf(c.x,c.y)===f.room){
+          c.hp-=0.9;
+          if (c.hp<=0) crewDie(c);
+        }
+      }
+      if (Math.random()<0.3) G.shake=Math.max(G.shake,2);
+    }
+    if (Math.random()<dt*14) burstW(f.x,f.y,pick(['#ff8b5d','#ffb454','#ff5d73']),1,1.2);
+  }
+}
+
+/* ================= player ================= */
+const keys = {};
 function updatePlayer(dt){
   const c=G.crew[0];
+  if (!c.alive) return;
+  crewEnvTick(c,dt);
   if (!c.alive) return;
   let dx=0,dy=0;
   if (keys['arrowleft']||keys['a']) dx-=1;
@@ -535,28 +940,29 @@ function updatePlayer(dt){
     if (walkable(c.x,ny,11)) c.y=ny;
     c.order=null; c.state='station';
   }
-  c.atkCool=Math.max(0,c.atkCool-dt);
-  /* hold-E actions: extinguish / repair */
+  /* hold-E: weld breach > extinguish fire > repair system */
   if (keys['e']){
-    /* fire first */
-    let best=null,bd=46;
-    for (const f of G.fires){ const d=dist(c.x,c.y,f.x,f.y); if (d<bd){bd=d;best=f;} }
-    if (best){
-      c.extT=(c.extT||0)+dt;
-      if (Math.random()<dt*20) burstW(best.x,best.y,'#9fdcff',1,1);
-      if (c.extT>=1.4){
-        G.fires.splice(G.fires.indexOf(best),1);
-        c.extT=0; G.stats.fires++; sfx.fix();
-        floatTxt(...toScreen(best.x,best.y),'FIRE OUT','#7dff8a');
-      }
+    let bestB=null,bd=46,bestF=null,fd=46;
+    for (const b of G.breaches){ const d=dist(c.x,c.y,b.x,b.y); if (d<bd){bd=d;bestB=b;} }
+    for (const f of G.fires){ const d=dist(c.x,c.y,f.x,f.y); if (d<fd){fd=d;bestF=f;} }
+    if (bestB && (!bestF || bd<=fd)){
+      c.weldT+=dt;
+      if (Math.random()<dt*22){ burstW(bestB.x,bestB.y,'#9fdcff',1,1); if (Math.random()<0.3) sfx.weld(); }
+      if (c.weldT>=2.5){ sealBreach(bestB); c.weldT=0; }
+      return;
+    }
+    c.weldT=0;
+    if (bestF){
+      c.extT+=dt;
+      if (Math.random()<dt*20) burstW(bestF.x,bestF.y,'#bfe8ff',1,1);
+      if (c.extT>=1.4){ extinguishFire(bestF); c.extT=0; }
       return;
     }
     c.extT=0;
-    /* repair */
     for (const st of STATIONS){
       const s=G.ship.systems[st.sys];
       if (dist(c.x,c.y,st.x,st.y)<48 && s.hp<s.max){
-        c.repT=(c.repT||0)+dt;
+        c.repT+=dt;
         s.hp=clamp(s.hp+2.2*dt,0,s.max);
         if (Math.random()<dt*8) sfx.repair();
         if (s.hp>=s.max){ G.stats.repairs++; sfx.fix(); }
@@ -564,349 +970,41 @@ function updatePlayer(dt){
       }
     }
     c.repT=0;
-  } else { c.extT=0; c.repT=0; }
-}
-function toScreen(x,y,z=0){ const p=proj(x,y,z); return [p.x,p.y]; }
-function tryPlayerAttack(){
-  const c=G.crew[0];
-  if (!c.alive||c.atkCool>0) return;
-  let best=null,bd=55;
-  for (const b of G.boarders){
-    if (roomOf(b.x,b.y)!==roomOf(c.x,c.y)) continue;
-    const d=dist(c.x,c.y,b.x,b.y);
-    if (d<bd){bd=d;best=b;}
-  }
-  if (best){
-    c.atkCool=0.55;
-    best.hp-=4;
-    best.flash=0.15;
-    sfx.hit();
-    burstW(best.x,best.y,'#c77dff',5,1.5);
-    floatTxt(...toScreen(best.x,best.y,20),'-4','#ff5d73');
-    if (best.hp<=0) killBoarder(best);
-  }
-}
-function killBoarder(b){
-  const i=G.boarders.indexOf(b);
-  if (i>=0) G.boarders.splice(i,1);
-  G.stats.boarders++;
-  burstW(b.x,b.y,'#c77dff',16,3);
-  sfx.boom();
-  floatTxt(...toScreen(b.x,b.y,20),'BOARDER DOWN','#7dff8a');
-}
-
-/* ================= update: crew AI ================= */
-function updateCrewAI(c,dt){
-  if (!c.alive) return;
-  c.bob+=dt*6;
-  c.atkCool=Math.max(0,c.atkCool-dt);
-  const myRoom=roomOf(c.x,c.y);
-  /* boarder in room? fight it */
-  let foe=null;
-  for (const b of G.boarders){
-    if (roomOf(b.x,b.y)===myRoom){ const d=dist(c.x,c.y,b.x,b.y); if (!foe||d<dist(c.x,c.y,foe.x,foe.y)) foe=b; }
-  }
-  if (foe){
-    c.state='fight';
-    const d=dist(c.x,c.y,foe.x,foe.y);
-    if (d>30){
-      const spd=120;
-      c.x+=(foe.x-c.x)/d*spd*dt;
-      c.y+=(foe.y-c.y)/d*spd*dt;
-    } else if (c.atkCool<=0){
-      c.atkCool=0.9;
-      foe.hp-=2; foe.flash=0.15;
-      sfx.hit();
-      burstW(foe.x,foe.y,'#c77dff',4,1.2);
-      if (foe.hp<=0) killBoarder(foe);
-    }
-    return;
-  }
-  /* self-preservation: low hp -> medbay */
-  if (c.hp<c.maxHp*0.34 && c.state!=='heal' && (!c.order||c.order.type!=='station')){
-    const st=STATIONS.find(s=>s.sys==='medbay');
-    const dy=st.y<200?36:-36;
-    c.order={type:'heal',st};
-    c.path=pathTo(c.x,c.y,st.x,st.y+dy); c.pathI=0; c.state='move';
-  }
-  /* healing at medbay */
-  const mbs=G.ship.systems.medbay;
-  if (mbs.hp>0 && myRoom==='medbay' && c.hp<c.maxHp){
-    c.hp=clamp(c.hp+1.3*dt*(mbs.hp<mbs.max*0.5?0.5:1),0,c.maxHp);
-    c.healT=(c.healT||0)+dt;
-  }
-  /* movement along path */
-  if (c.state==='move' && c.path){
-    if (c.pathI>=c.path.length){
-      c.state = c.order&&c.order.type==='heal' ? 'heal' : 'station';
-      c.path=null;
-    } else {
-      const wp=c.path[c.pathI];
-      const d=dist(c.x,c.y,wp.x,wp.y);
-      const px=c.x, py=c.y;
-      if (d<7){ c.pathI++; }
-      else {
-        const spd=125;
-        c.x+=(wp.x-c.x)/d*spd*dt;
-        c.y+=(wp.y-c.y)/d*spd*dt;
-        c.stuckT = (dist(px,py,c.x,c.y)<spd*dt*0.3) ? c.stuckT+dt : 0;
-        if (c.stuckT>1.2){ c.pathI++; c.stuckT=0; } /* nudge past obstacle */
-      }
-    }
-  }
-}
-
-/* ================= update: systems & combat ================= */
-function updateSystems(dt, manned){
-  const sh=G.ship, en=G.enemy;
-  /* power multipliers from engineering */
-  const eng=sysState('engineering');
-  const pwMul = eng==='offline'?2 : (eng==='damaged'?1.35:1);
-  /* shields regen */
-  const ss=sh.systems.shields;
-  if (ss.hp>0 && sh.shields<sh.maxShields){
-    sh.shieldT=(sh.shieldT||0)+dt*pwMul*(manned.shields?0.62:1);
-    const interval=5.5;
-    if (sh.shieldT>=interval){ sh.shieldT=0; sh.shields++; }
-  }
-  /* weapons auto-fire */
-  const ws=sh.systems.weapons;
-  G.weaponCool-=dt;
-  if (manned.weapons && ws.hp>0 && en.alive && G.weaponCool<=0 && !G.endSeq){
-    G.weaponCool=1.7*pwMul*(ws.hp<ws.max*0.5?1.5:1);
-    const from=proj(347,80,26);
-    G.pprojs.push({x:from.x,y:from.y,t:0});
-    G.stats.shotsFired++;
-    sfx.shoot();
-  }
-  /* enemy */
-  if (en.alive){
-    en.bob+=dt;
-    en.hitFlash=Math.max(0,en.hitFlash-dt);
-    /* enemy shield regen */
-    if (en.shields<en.maxShields){
-      en.regenT=(en.regenT||0)+dt;
-      if (en.regenT>=7){ en.regenT=0; en.shields++; }
-    }
-    /* boarder wave trigger */
-    if (!G.boarderWaveDone && (en.hp<=en.maxHp*0.6 || G.t>55)){
-      G.boarderWaveDone=true;
-      const n=2;
-      for (let i=0;i<n;i++){
-        G.boarders.push({
-          x:AIRLOCK.x+rnd(-30,30), y:AIRLOCK.y+rnd(-20,10),
-          hp:8, maxHp:8, atkCool:rnd(0.5,1.5), bob:rnd(6.28), flash:0,
-          state:'hunt', targetSt:null
-        });
-      }
-      sfx.board();
-      alertMsg('BOARDERS DETECTED IN CARGO');
-      G.shake=Math.max(G.shake,8);
-    }
-    /* volley */
-    en.volleyT-=dt;
-    en.state = G.telegraphs.length? 'INCOMING FIRE' : (en.volleyT<2?'TARGETING…':'PATROL');
-    if (en.volleyT<=0 && !G.endSeq){
-      const shots = G.t>40?2:1;
-      for (let i=0;i<shots;i++){
-        const pool=['weapons','shields','engineering','bridge','medbay','cargo'];
-        const room = Math.random()<0.72 ? pick(pool) : pick(ROOM_IDS);
-        const st=STATIONS.find(s=>s.room===room);
-        const c0=st||roomCenter(room);
-        G.telegraphs.push({room, x:c0.x, y:c0.y, t:1.35});
-      }
-      sfx.alarm();
-      en.volleyT=Math.max(4.2, 6.8-G.t*0.012)+rnd(1.2);
-    }
-  }
-  /* telegraphs -> become projectiles */
-  for (let i=G.telegraphs.length-1;i>=0;i--){
-    const tg=G.telegraphs[i];
-    tg.t-=dt;
-    if (tg.t<=0){
-      const tp=proj(tg.x,tg.y,4);
-      const es=enemyScreen();
-      G.eprojs.push({x:es.x,y:es.y,tx:tp.x,ty:tp.y,room:tg.room,wx:tg.x,wy:tg.y,t:0});
-      G.telegraphs.splice(i,1);
-      sfx.eshoot();
-    }
-  }
-  /* enemy projectiles */
-  for (let i=G.eprojs.length-1;i>=0;i--){
-    const p=G.eprojs[i];
-    p.t+=dt;
-    const d=dist(p.x,p.y,p.tx,p.ty);
-    const spd=430;
-    if (d<spd*dt+6){
-      G.eprojs.splice(i,1);
-      enemyImpact(p);
-    } else {
-      p.x+=(p.tx-p.x)/d*spd*dt;
-      p.y+=(p.ty-p.y)/d*spd*dt;
-    }
-  }
-  /* player projectiles */
-  for (let i=G.pprojs.length-1;i>=0;i--){
-    const p=G.pprojs[i];
-    p.t+=dt;
-    const es=enemyScreen();
-    const d=dist(p.x,p.y,es.x,es.y);
-    const spd=640;
-    if (d<spd*dt+20 || p.t>3){
-      G.pprojs.splice(i,1);
-      if (!G.enemy.alive) continue;
-      if (G.enemy.shields>0){
-        G.enemy.shields--;
-        G.enemy.hitFlash=0.2;
-        sfx.shieldHit();
-        burst(es.x+rnd(-30,30),es.y+rnd(-20,20),'#54e0ff',6,1.5);
-      } else {
-        G.enemy.hp-=2;
-        G.enemy.hitFlash=0.25;
-        G.stats.shotsHit++;
-        sfx.hit();
-        burst(es.x+rnd(-24,24),es.y+rnd(-16,16),'#ffb454',8,2);
-        floatTxt(es.x+rnd(-20,20),es.y-40,'-2','#ffb454');
-        if (G.enemy.hp<=0) startVictory();
-      }
-    } else {
-      p.x+=(es.x-p.x)/d*spd*dt;
-      p.y+=(es.y-p.y)/d*spd*dt;
-    }
-  }
-  /* fires damage */
-  for (const f of G.fires){
-    f.t+=dt;
-    f.tick=(f.tick||0)+dt;
-    if (f.tick>=1){
-      f.tick=0;
-      const room=f.room;
-      const st=STATIONS.find(s=>s.room===room);
-      if (st) damageSystem(st.sys, 0.7, room);
-      for (const c of G.crew){
-        if (c.alive && roomOf(c.x,c.y)===room){
-          c.hp-=0.9;
-          if (c.hp<=0) crewDie(c);
-        }
-      }
-      if (Math.random()<0.3) G.shake=Math.max(G.shake,2);
-    }
-    if (Math.random()<dt*14) burstW(f.x,f.y,pick(['#ff8b5d','#ffb454','#ff5d73']),1,1.2);
-  }
-  /* boarders */
-  for (const b of G.boarders){
-    b.bob+=dt*5;
-    b.flash=Math.max(0,b.flash-dt);
-    b.atkCool=Math.max(0,b.atkCool-dt);
-    const bRoom=roomOf(b.x,b.y);
-    /* target: crew in same room, else nearest system */
-    let prey=null,pd=1e9;
-    for (const c of G.crew){
-      if (!c.alive) continue;
-      if (roomOf(c.x,c.y)===bRoom){ const d=dist(b.x,b.y,c.x,c.y); if (d<pd){pd=d;prey=c;} }
-    }
-    if (prey){
-      b.state='hunt';
-      if (pd>28){
-        b.x+=(prey.x-b.x)/pd*85*dt;
-        b.y+=(prey.y-b.y)/pd*85*dt;
-      } else if (b.atkCool<=0){
-        b.atkCool=0.95;
-        prey.hp-=1.3;
-        sfx.hurt();
-        G.shake=Math.max(G.shake,4);
-        burstW(prey.x,prey.y,'#ff5d73',5,1.5);
-        if (prey.hp<=0) crewDie(prey);
-      }
-    } else {
-      /* go attack a system */
-      if (!b.targetSt || Math.random()<dt*0.05){
-        const opts=STATIONS.filter(s=>G.ship.systems[s.sys].hp>0);
-        b.targetSt = opts.length? pick(opts) : STATIONS[1];
-        b.path=pathTo(b.x,b.y,b.targetSt.x,b.targetSt.y+30);
-        b.pathI=0;
-      }
-      if (b.path && b.pathI<b.path.length){
-        const wp=b.path[b.pathI];
-        const d=dist(b.x,b.y,wp.x,wp.y);
-        if (d<8) b.pathI++;
-        else { b.x+=(wp.x-b.x)/d*80*dt; b.y+=(wp.y-b.y)/d*80*dt; }
-      } else if (b.targetSt){
-        const st=b.targetSt;
-        if (dist(b.x,b.y,st.x,st.y)<52){
-          damageSystem(st.sys, 0.8*dt, st.room);
-          if (Math.random()<dt*6) burstW(st.x,st.y,'#c77dff',1,1);
-        }
-      }
-    }
-  }
-}
-function enemyImpact(p){
-  const sh=G.ship;
-  /* evasion */
-  const helm=G.ship.systems.helm;
-  let evade=0.05;
-  if (helm.hp>0){
-    const mannedHelm=G.crew.some(c=>c.alive&&dist(c.x,c.y,115,52)<48);
-    if (mannedHelm) evade+=0.15;
-    if (helm.hp<helm.max*0.5) evade-=0.05;
-  } else evade=0;
-  if (Math.random()<evade){
-    floatTxt(p.tx,p.ty-30,'MISS','#54e0ff');
-    sfx.shieldHit();
-    return;
-  }
-  G.shake=Math.max(G.shake,10);
-  if (sh.shields>0){
-    sh.shields--;
-    sfx.shieldHit();
-    burst(p.tx,p.ty,'#54e0ff',10,2);
-    floatTxt(p.tx,p.ty-26,'SHIELD','-','#54e0ff');
-    return;
-  }
-  sfx.hit();
-  burst(p.tx,p.ty,'#ff8b5d',14,2.5);
-  sh.hull-=1;
-  floatTxt(p.tx,p.ty-26,'HULL -1','#ff5d73');
-  const st=STATIONS.find(s=>s.room===p.room);
-  if (st) damageSystem(st.sys,2,p.room);
-  if (Math.random()<0.45 && !G.fires.some(f=>f.room===p.room)){
-    G.fires.push({x:p.wx+rnd(-16,16), y:p.wy+rnd(-12,12), room:p.room, t:0, tick:0});
-    alertMsg('FIRE IN '+ROOMS[p.room].name);
-  }
-  if (sh.hull<=0) startDefeat('SHIP LOST','THE FARER BREAKS APART');
-}
-function crewDie(c){
-  if (!c.alive) return;
-  c.alive=false; c.state='dead'; c.hp=0;
-  burstW(c.x,c.y,c.color,18,3);
-  sfx.hurt();
-  alertMsg(c.name+' IS DEAD');
-  syncChips();
-  if (c.player) startDefeat('CAPTAIN DOWN','THE FARER LOSES ITS COMMAND');
-  else if (G.crew.every(x=>!x.alive)) startDefeat('CREW LOST','NO ONE LEFT TO FIGHT');
+  } else { c.extT=0; c.repT=0; c.weldT=0; }
 }
 
 /* ================= doors ================= */
 function nearDoor(x,y,d,r){ return dist(x,y,d.x,d.wallY)<r; }
+function toggleDoorLock(d){
+  d.locked=!d.locked;
+  d.auto=false;
+  if (d.locked) sfx.lock(); else sfx.unlock();
+}
 function updateDoors(dt){
+  /* CAUTION/EMERGENCY: quarantine doors into breached rooms */
+  if (G.alertMode!=='cruise'){
+    for (let i=0;i<DOORS.length;i++){
+      const d=DOOR_ENTITIES[i], room=DOORS[i].room;
+      const breached=G.breaches.some(b=>b.room===room);
+      if (breached && !d.locked){ d.locked=true; d.auto=true; sfx.lock(); }
+    }
+  }
+  for (let i=0;i<DOORS.length;i++){
+    const d=DOOR_ENTITIES[i];
+    if (!d.auto) continue;
+    const room=DOORS[i].room;
+    const stillBad = G.alertMode!=='cruise' && G.breaches.some(b=>b.room===room);
+    if (!stillBad){ d.locked=false; d.auto=false; sfx.unlock(); }
+  }
+  /* open/close animation (locked doors never open) */
   for (const d of DOOR_ENTITIES){
     let triggered=false;
-    /* proximity (tight radius — station standing spots sit ~26 units out) */
-    for (const c of G.crew){
-      if (!c.alive) continue;
-      if (nearDoor(c.x,c.y,d,24)){ triggered=true; break; }
-      /* or this door is the next waypoint on their path — planned passage */
-      if (c.path && c.pathI<c.path.length){
-        const wp=c.path[c.pathI];
-        if (nearDoor(wp.x,wp.y,d,34)){ triggered=true; break; }
-      }
-    }
-    if (!triggered){
-      for (const b of G.boarders){
-        if (nearDoor(b.x,b.y,d,24)){ triggered=true; break; }
-        if (b.path && b.pathI<b.path.length){
-          const wp=b.path[b.pathI];
+    if (!d.locked){
+      for (const c of G.crew){
+        if (!c.alive) continue;
+        if (nearDoor(c.x,c.y,d,24)){ triggered=true; break; }
+        if (c.path && c.pathI<c.path.length){
+          const wp=c.path[c.pathI];
           if (nearDoor(wp.x,wp.y,d,34)){ triggered=true; break; }
         }
       }
@@ -933,16 +1031,129 @@ function updateDoors(dt){
   }
 }
 
+/* ================= EMERGENCY auto-dispatch ================= */
+let dispatchT=0;
+function updateDispatch(dt){
+  if (G.alertMode!=='emergency') {
+    /* leaving EMERGENCY: release auto tasks */
+    for (const c of G.crew){
+      if (c.autoTask && !c.player){ c.autoTask=null; sendHome(c); }
+    }
+    return;
+  }
+  dispatchT-=dt;
+  if (dispatchT>0) return;
+  dispatchT=1.0;
+  /* collect hazards */
+  const hazards=[];
+  for (const b of G.breaches) hazards.push({type:'breach', ref:b, x:b.x, y:b.y});
+  for (const f of G.fires) hazards.push({type:'fire', ref:f, x:f.x, y:f.y});
+  if (G.ship.reactorHeat>=70){
+    const st=STATIONS.find(s=>s.sys==='coolant');
+    hazards.push({type:'heat', ref:null, x:st.x, y:st.y-36});
+  }
+  const available=G.crew.filter(c=>c.alive && !c.player && !c.order && !c.autoTask && c.hp>c.maxHp*0.34);
+  const used=new Set();
+  for (const h of hazards){
+    if (available.some(c=>c.autoTask&&c.autoTask.ref===h.ref)) continue;  /* already assigned */
+    let best=null,bd=1e9;
+    for (const c of available){
+      if (used.has(c)) continue;
+      const d=dist(c.x,c.y,h.x,h.y);
+      if (d<bd){bd=d;best=c;}
+    }
+    if (best){
+      used.add(best);
+      best.autoTask={type:h.type, ref:h.ref};
+      const pts=pathTo(best.x,best.y,h.x,h.y);
+      if (pts){
+        best.order={type:'goto',x:h.x,y:h.y};
+        best.path=pts; best.pathI=0; best.state='move'; best.stuckT=0; best.workT=0;
+      } else best.autoTask=null;   /* sealed in — can't respond */
+    }
+  }
+  /* release tasks whose hazard is gone */
+  for (const c of G.crew){
+    if (!c.autoTask) continue;
+    const t=c.autoTask;
+    const gone = (t.type==='breach' && !G.breaches.includes(t.ref)) ||
+                 (t.type==='fire' && !G.fires.includes(t.ref)) ||
+                 (t.type==='heat' && G.ship.reactorHeat<50);
+    if (gone){ c.autoTask=null; if (c.state!=='weld'&&c.state!=='extinguish') sendHome(c); }
+  }
+}
+
+/* ================= minigames ================= */
+function takeoverType(){
+  if (G.breaches.length>0) return 'weld';
+  if (G.ship.reactorHeat>=70 || G.ship.tempPowerLossT>0 || sysState('engineering')!=='ok') return 'balance';
+  return null;
+}
+function crackPath(){
+  const pts=[];
+  const N=14;
+  for (let i=0;i<=N;i++){
+    const x=90+i*(340/N);
+    const y=(i===0||i===N)?160:160+rnd(-34,34);
+    pts.push({x,y});
+  }
+  return pts;
+}
+function openTakeover(){
+  if (G.mg || G.phase!=='play') return;
+  const type=takeoverType();
+  if (!type) return;
+  if (type==='weld'){
+    G.mg={type:'weld', breach:G.breaches[0], pts:crackPath(), prog:0, holding:false, t:8, mx:0, my:0};
+    mgTitle.textContent='QUICK WELD';
+    mgHint.innerHTML='HOLD <b>LEFT MOUSE</b> AND TRACE THE CRACK — <b>ESC</b> TO CANCEL';
+  } else {
+    const colors=['#54e0ff','#ffb454','#c77dff'];
+    const right=colors.slice();
+    for (let i=right.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [right[i],right[j]]=[right[j],right[i]]; }
+    G.mg={type:'balance', colors, right, connected:{}, dragging:null, t:8};
+    mgTitle.textContent='LOAD BALANCE';
+    mgHint.innerHTML='DRAG EACH <b>COLOR</b> TO ITS MATCHING SOCKET — <b>ESC</b> TO CANCEL';
+  }
+  document.getElementById('minigame').style.display='flex';
+  sfx.ui();
+}
+function closeMinigame(success){
+  const mg=G.mg;
+  G.mg=null;
+  document.getElementById('minigame').style.display='none';
+  if (!mg) return;
+  if (!success){ alertMsg('MINIGAME FAILED — CREW CAN STILL FIX IT','bad',3); return; }
+  if (mg.type==='weld'){
+    if (G.breaches.includes(mg.breach)) sealBreach(mg.breach);
+    G.ship.hull=clamp(G.ship.hull+1,0,G.ship.maxHull);   /* reinforced patch */
+    G.stats.minigames++;
+    sfx.fix();
+    alertMsg('WELD REINFORCED — +1 HULL','good',2.5);
+  } else {
+    G.ship.reactorHeat=20;
+    G.ship.surge=15;
+    G.ship.tempPowerLossT=0;
+    G.stats.minigames++;
+    sfx.surge();
+    alertMsg('REACTOR CLEARED — +1 SURGE BAR (15s)','good',2.5);
+  }
+}
+function mgUpdate(dt){
+  const mg=G.mg;
+  if (!mg) return;
+  mg.t-=dt;
+  if (mg.t<=0) closeMinigame(false);
+}
+
 /* ================= end sequences ================= */
 function startVictory(){
   if (G.endSeq) return;
-  G.enemy.alive=false;
-  const es=enemyScreen();
-  burst(es.x,es.y,'#ffb454',50,5);
-  burst(es.x,es.y,'#ff5d73',40,4);
-  sfx.bigBoom();
-  G.shake=18;
-  G.endSeq={type:'victory',t:1.8};
+  const p=proj(350,120,0);
+  burst(p.x,p.y,'#7dff8a',40,4);
+  burst(p.x,p.y,'#54e0ff',30,3);
+  sfx.win();
+  G.endSeq={type:'victory',t:1.6};
 }
 function startDefeat(title,sub){
   if (G.endSeq) return;
@@ -969,17 +1180,36 @@ function updateFx(dt){
     if (f.life<=0) G.floats.splice(i,1);
   }
   G.shake=Math.max(0,G.shake-dt*26);
+  /* breach vent particles */
+  for (const b of G.breaches){
+    b.t+=dt;
+    if (Math.random()<dt*22) burstW(b.x+rnd(-6,6),b.y+rnd(-4,4),'#bfeaff',1,0.7);
+  }
 }
 
-/* ================= main update ================= */
+/* ================= main update (one sim step) ================= */
 function update(dt){
-  if (G.phase!=='play') return;
+  if (G.phase!=='play' || G.mg) return;
   G.t+=dt;
   const manned=mannedMap();
   for (const c of G.crew) if (!c.player) updateCrewAI(c,dt);
   updatePlayer(dt);
+  updateDispatch(dt);
   updateDoors(dt);
-  updateSystems(dt,manned);
+  updateHazards(dt);
+  updateO2(dt);
+  /* open breaches stress the hull — neglect is lethal */
+  if (G.breaches.length && !G.endSeq){
+    G.ship.hull-=0.10*G.breaches.length*dt;
+    if (G.ship.hull<=0){
+      G.ship.hull=0;
+      startDefeat('SHIP LOST','DECOMPRESSION TORE THE FARER APART');
+    }
+  }
+  updateCargo(dt);
+  updateReactor(dt,manned);
+  updateVoyage(dt,manned);
+  updateFires(dt);
   updateFx(dt);
   if (G.endSeq){
     G.endSeq.t-=dt;
@@ -1006,12 +1236,11 @@ function makeStars(){
 function drawSpace(){
   ctx.fillStyle='#04060d';
   ctx.fillRect(0,0,W,H);
-  /* nebula tints */
   let g=ctx.createRadialGradient(W*0.18,H*0.3,0,W*0.18,H*0.3,Math.max(W,H)*0.5);
   g.addColorStop(0,'rgba(20,60,90,0.14)');g.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   g=ctx.createRadialGradient(W*0.85,H*0.2,0,W*0.85,H*0.2,Math.max(W,H)*0.35);
-  g.addColorStop(0,'rgba(80,25,60,0.13)');g.addColorStop(1,'rgba(0,0,0,0)');
+  g.addColorStop(0,'rgba(60,25,70,0.13)');g.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   for (const s of stars){
     ctx.globalAlpha=s.a;
@@ -1048,9 +1277,11 @@ function poly(points,fill,stroke,lw){
   if (fill){ctx.fillStyle=fill;ctx.fill();}
   if (stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke();}
 }
-function drawRoomFloor(r,accent){
-  const c=[proj(r.x,r.y),proj(r.x+r.w,r.y),proj(r.x+r.w,r.y+r.h),proj(r.x,r.y+r.h)];
-  poly(c,r.floor,'#0a0f18',2);
+function roomFloorPoly(r){
+  return [proj(r.x,r.y),proj(r.x+r.w,r.y),proj(r.x+r.w,r.y+r.h),proj(r.x,r.y+r.h)];
+}
+function drawRoomFloor(r){
+  poly(roomFloorPoly(r),r.floor,'#0a0f18',2);
   /* subtle grid */
   ctx.globalAlpha=0.05;
   ctx.strokeStyle='#ffffff';
@@ -1064,7 +1295,22 @@ function drawRoomFloor(r,accent){
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
   }
   ctx.globalAlpha=1;
+  /* O2 / breach tint: blue while venting a breach, red pulse when O2 critical */
+  const breached=G.breaches.some(b=>b.room===r.name||b.room===roomKeyOf(r));
+  const o2=G.ship.o2[roomKeyOf(r)];
+  if (breached){
+    ctx.globalAlpha=0.10+0.04*Math.sin(G.t*3);
+    poly(roomFloorPoly(r),'#54e0ff');
+    ctx.globalAlpha=1;
+  }
+  if (o2!==undefined && o2<25){
+    ctx.globalAlpha=0.08+0.06*Math.sin(G.t*6);
+    poly(roomFloorPoly(r),'#ff5d73');
+    ctx.globalAlpha=1;
+  }
 }
+/* ROOMS keys are the room ids; breaches store the id directly */
+function roomKeyOf(r){ for (const id of ROOM_IDS) if (ROOMS[id]===r) return id; return ''; }
 function drawWall(x1,y1,x2,y2,h,fill,top){
   const a=proj(x1,y1,0),b=proj(x2,y2,0),c=proj(x2,y2,h),d=proj(x1,y1,h);
   poly([a,b,c,d],fill,top,1);
@@ -1075,30 +1321,44 @@ function drawShipBase(){
   const sh=[proj(-14,-14),proj(714,-14),proj(714,444),proj(-14,444)].map(p=>({x:p.x,y:p.y+10}));
   poly(sh,'rgba(0,0,0,0.55)');
   ctx.globalAlpha=1;
-  for (const id of ROOM_IDS) drawRoomFloor(ROOMS[id],ROOMS[id].accent);
-  /* Room identity is carried by floor color + the station console label;
-     a separate floor label duplicated/collided with it, so we drop it.
-     Cargo has no station — mark the boarder entry point lightly. */
+  for (const id of ROOM_IDS) drawRoomFloor(ROOMS[id]);
+  /* faint cargo hold label (crates carry the identity now) */
   {
     const r=ROOMS.cargo;
-    const p=proj(r.x+r.w/2,r.y+r.h/2);
-    ctx.globalAlpha=0.22;
+    const p=proj(r.x+r.w/2,r.y+18);
+    ctx.globalAlpha=0.20;
     ctx.fillStyle=r.accent;
     ctx.font=`${Math.max(9,10*ISO.s)}px "Cascadia Mono",monospace`;
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('CARGO — AIRLOCK',p.x,p.y);
+    ctx.fillText('CRYO HOLD',p.x,p.y);
     ctx.globalAlpha=1;
   }
 }
 function drawDoor(dr){
   const half=dr.w/2;
-  const pw=half*(1-dr.open);          /* panel width shrinks as it opens */
   const y=dr.wallY;
+  if (dr.locked){
+    /* locked: closed panels, red hazard stripes, red edges */
+    drawWall(dr.x-half,y,dr.x,y,WALL_H,'#33161f','#5e2436');
+    drawWall(dr.x,y,dr.x+half,y,WALL_H,'#33161f','#5e2436');
+    ctx.strokeStyle='rgba(255,93,115,0.75)';
+    ctx.lineWidth=1.6;
+    for (const s of [-1,1]){
+      const a=proj(dr.x+s*half*0.75,y,2), b=proj(dr.x+s*half*0.25,y,WALL_H-4);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      const c=proj(dr.x+s*half*0.45,y,2), d=proj(dr.x+s*half*0.95,y,WALL_H-14);
+      ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.stroke();
+    }
+    /* lock lamp */
+    const lp=proj(dr.x,y,WALL_H+4);
+    ctx.fillStyle='rgba(255,93,115,'+(0.6+0.4*Math.sin(G.t*5))+')';
+    ctx.beginPath();ctx.arc(lp.x,lp.y,2.4*ISO.s,0,6.283);ctx.fill();
+    return;
+  }
+  const pw=half*(1-dr.open);          /* panel width shrinks as it opens */
   if (pw>=0.6){
-    /* two sliding panels */
     drawWall(dr.x-half,y,dr.x-half+pw,y,WALL_H,'#1d2c46','#33507a');
     drawWall(dr.x+half-pw,y,dr.x+half,y,WALL_H,'#1d2c46','#33507a');
-    /* glowing meeting edges */
     ctx.strokeStyle='rgba(84,224,255,0.55)';
     ctx.lineWidth=1.5;
     let a=proj(dr.x-half+pw,y,0), b=proj(dr.x-half+pw,y,WALL_H);
@@ -1106,46 +1366,12 @@ function drawDoor(dr){
     a=proj(dr.x+half-pw,y,0); b=proj(dr.x+half-pw,y,WALL_H);
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
   } else {
-    /* fully open: jamb lights mark the doorway */
     ctx.fillStyle='rgba(84,224,255,0.5)';
     for (const jx of [dr.x-half,dr.x+half]){
       const p=proj(jx,y,WALL_H*0.55);
       ctx.beginPath();ctx.arc(p.x,p.y,1.6*ISO.s,0,6.283);ctx.fill();
     }
   }
-}
-function buildDrawList(manned){
-  const list=[];
-  /* walls */
-  for (const id of ROOM_IDS){
-    const r=ROOMS[id];
-    /* far walls: n (y=min) and w (x=min) */
-    for (const [a,b] of edgeSegs(r,'n'))
-      list.push({d:(a+b)/2 + r.y, f:()=>drawWall(a,r.y,b,r.y,WALL_H,'#101a2a','#233450')});
-    list.push({d:r.x + r.y + r.h/2, f:()=>drawWall(r.x,r.y,r.x,r.y+r.h,WALL_H,'#0c1420','#1d2c44')});
-    /* near curbs: s and e */
-    for (const [a,b] of edgeSegs(r,'s'))
-      list.push({d:(a+b)/2 + r.y + r.h + 1, f:()=>drawWall(a,r.y+r.h,b,r.y+r.h,CURB_H,'#1a2436',null)});
-    list.push({d:r.x + r.w + r.y + r.h/2 + 1, f:()=>drawWall(r.x+r.w,r.y,r.x+r.w,r.y+r.h,CURB_H,'#1a2436',null)});
-  }
-  /* animated doors, on the tall wall line of each doorway */
-  for (const dr of DOOR_ENTITIES)
-    list.push({d:dr.x+dr.wallY+0.4, f:()=>drawDoor(dr)});
-  /* stations */
-  for (const st of STATIONS){
-    list.push({d:st.x+st.y, f:()=>drawStation(st,manned[st.sys])});
-  }
-  /* fires (floor level, but draw with entities for flicker on top of floor) */
-  for (const f of G.fires) list.push({d:f.x+f.y-1, f:()=>drawFire(f)});
-  /* crew */
-  for (const c of G.crew){
-    if (!c.alive) continue;
-    list.push({d:c.x+c.y, f:()=>drawCrew(c)});
-  }
-  /* boarders */
-  for (const b of G.boarders) list.push({d:b.x+b.y, f:()=>drawBoarder(b)});
-  list.sort((p,q)=>p.d-q.d);
-  for (const it of list) it.f();
 }
 function drawStation(st,manned){
   const s=G.ship.systems[st.sys];
@@ -1162,6 +1388,27 @@ function drawStation(st,manned){
   ctx.globalAlpha=st8===0?0.15:(0.55+0.25*Math.sin(G.t*4));
   poly([proj(x0+5,y0+4,hz),proj(x1-5,y0+4,hz),proj(x1-5,y1-4,hz),proj(x0+5,y1-4,hz)],acc);
   ctx.globalAlpha=1;
+  /* sensors: radar sweep when powered */
+  if (st.sys==='sensors' && G.ship.power.alloc.sensors>0 && s.hp>0){
+    const cp=proj(st.x,st.y,hz+1);
+    const ang=(G.t*2.2)%(Math.PI*2);
+    ctx.globalAlpha=0.5;
+    ctx.strokeStyle='#7dff8a';
+    ctx.lineWidth=1.2;
+    ctx.beginPath();
+    ctx.moveTo(cp.x,cp.y);
+    ctx.lineTo(cp.x+Math.cos(ang)*14*ISO.s, cp.y+Math.sin(ang)*7*ISO.s);
+    ctx.stroke();
+    ctx.globalAlpha=0.35;
+    ctx.beginPath();ctx.ellipse(cp.x,cp.y,14*ISO.s,7*ISO.s,0,0,6.283);ctx.stroke();
+    /* hazard blip during a warning */
+    if (G.hazard.warn){
+      ctx.globalAlpha=0.5+0.5*Math.sin(G.t*10);
+      ctx.fillStyle='#ff5d73';
+      ctx.beginPath();ctx.arc(cp.x+6*ISO.s,cp.y-3*ISO.s,2*ISO.s,0,6.283);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
   /* status light */
   const lp=proj(x1-4,y0+3,hz+3);
   ctx.beginPath();ctx.arc(lp.x,lp.y,3*ISO.s,0,6.283);
@@ -1187,6 +1434,66 @@ function drawStation(st,manned){
   ctx.fillText(st.id.toUpperCase(),lp2.x,lp2.y);
   ctx.globalAlpha=1;
 }
+function drawCrate(cp, idx){
+  const crate=G.cargo.crates[idx];
+  const integ=crate.integrity;
+  const p=proj(cp.x,cp.y,0);
+  const s=ISO.s;
+  /* shadow */
+  ctx.globalAlpha=0.35;
+  ctx.fillStyle='#000';
+  ctx.beginPath();ctx.ellipse(p.x,p.y+2,14*s,7*s,0,0,6.283);ctx.fill();
+  ctx.globalAlpha=1;
+  const w2=13*s, h2=7*s, hz=13*s;
+  const frozen=G.cargo.temp<0;
+  const base = integ<=0 ? '#2a2f38' : (frozen ? '#3d2a55' : '#4a3a2a');
+  const glow = integ<=0 ? null : (frozen ? 'rgba(120,220,255,' : 'rgba(255,150,80,');
+  /* iso box: top + two visible sides */
+  const t=[{x:p.x,y:p.y-hz-h2},{x:p.x+w2,y:p.y-hz},{x:p.x,y:p.y-hz+h2},{x:p.x-w2,y:p.y-hz}];
+  poly([t[3],{x:t[3].x,y:t[3].y+hz},{x:t[2].x,y:t[2].y+hz},t[2]], shade(base,-18), '#0a0f18',1);
+  poly([t[2],{x:t[2].x,y:t[2].y+hz},{x:t[1].x,y:t[1].y+hz},t[1]], shade(base,-34), '#0a0f18',1);
+  poly(t, base, '#0a0f18',1.2);
+  /* cryo glow core on the lid */
+  if (glow){
+    const pulse=0.5+0.5*Math.sin(G.t*3+idx*1.7);
+    ctx.globalAlpha=(0.35+0.3*pulse)*(integ/100+0.3);
+    ctx.fillStyle=glow+'1)';
+    ctx.beginPath();
+    ctx.ellipse(p.x,p.y-hz,w2*0.5,h2*0.5,0,0,6.283);
+    ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  /* frost sheen when frozen */
+  if (frozen && integ>0){
+    ctx.globalAlpha=0.25;
+    ctx.strokeStyle='#bfeaff';
+    ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(t[3].x+3,t[0].y+3);ctx.lineTo(t[1].x-4,t[2].y-2);ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+  /* integrity bar */
+  if (integ<100){
+    const bw=22*s;
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    ctx.fillRect(p.x-bw/2,p.y-hz-h2-8*s,bw,3*s);
+    ctx.fillStyle=integ>50?'#7dff8a':(integ>20?'#ffb454':'#ff5d73');
+    ctx.fillRect(p.x-bw/2,p.y-hz-h2-8*s,bw*integ/100,3*s);
+  }
+  if (integ<=0){
+    ctx.globalAlpha=0.7;
+    ctx.fillStyle='#8b93a3';
+    ctx.font=`${Math.max(7,8*s)}px "Cascadia Mono",monospace`;
+    ctx.textAlign='center';
+    ctx.fillText('SPOILED',p.x,p.y-hz-h2-12*s);
+    ctx.globalAlpha=1;
+  }
+}
+function shade(hex,amt){
+  const n=parseInt(hex.slice(1),16);
+  let r=(n>>16)+amt, g=((n>>8)&255)+amt, b=(n&255)+amt;
+  r=clamp(r,0,255);g=clamp(g,0,255);b=clamp(b,0,255);
+  return `rgb(${r},${g},${b})`;
+}
 function drawCrew(c){
   const p=proj(c.x,c.y,0);
   const s=ISO.s;
@@ -1195,7 +1502,7 @@ function drawCrew(c){
   ctx.fillStyle='#000';
   ctx.beginPath();ctx.ellipse(p.x,p.y+2,10*s,5*s,0,0,6.283);ctx.fill();
   ctx.globalAlpha=1;
-  const moving=(c.state==='move'||c.state==='fight');
+  const moving=(c.state==='move'||c.state==='weld'||c.state==='extinguish');
   const bob=moving?Math.sin(c.bob*2)*1.6*s:0;
   ctx.save();
   ctx.translate(p.x,p.y-14*s+bob);
@@ -1209,8 +1516,7 @@ function drawCrew(c){
     ctx.globalAlpha=1;
   }
   /* body */
-  const body=c.color;
-  ctx.fillStyle=body;
+  ctx.fillStyle=c.color;
   ctx.strokeStyle='rgba(0,0,0,0.45)';
   ctx.lineWidth=1.4;
   ctx.beginPath();
@@ -1236,6 +1542,16 @@ function drawCrew(c){
   ctx.fillStyle='rgba(0,0,0,0.25)';
   ctx.fillRect(-8,-2,3,9);
   ctx.restore();
+  /* welding / extinguishing progress arc */
+  if (c.state==='weld'||c.state==='extinguish'){
+    const dur = c.state==='weld'?5.0:3.5;
+    const pr=clamp((c.workT||0)/dur,0,1);
+    ctx.strokeStyle=c.state==='weld'?'#9fdcff':'#bfe8ff';
+    ctx.lineWidth=2.4;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y-30*s,7*s,-Math.PI/2,-Math.PI/2+pr*6.283);
+    ctx.stroke();
+  }
   /* name */
   ctx.globalAlpha=0.8;
   ctx.fillStyle=c.player?'#ffffff':c.color;
@@ -1244,41 +1560,30 @@ function drawCrew(c){
   ctx.fillText(c.name,p.x,p.y-34*s+bob);
   ctx.globalAlpha=1;
 }
-function drawBoarder(b){
-  const p=proj(b.x,b.y,0);
+function drawBreach(b){
+  const p=proj(b.x,b.y,1);
   const s=ISO.s;
-  ctx.globalAlpha=0.35;
-  ctx.fillStyle='#000';
-  ctx.beginPath();ctx.ellipse(p.x,p.y+2,9*s,4.5*s,0,0,6.283);ctx.fill();
-  ctx.globalAlpha=1;
-  const sq=1+Math.sin(b.bob)*0.08;
-  ctx.save();
-  ctx.translate(p.x,p.y-10*s);
-  ctx.scale(s*sq,s/sq);
-  /* spikes */
-  ctx.fillStyle=b.flash>0?'#ffffff':'#8a3fd4';
-  ctx.strokeStyle='#5e2b96';
-  ctx.lineWidth=1.3;
+  const pulse=0.6+0.4*Math.sin(G.t*7+b.x);
+  /* jagged crack */
+  ctx.strokeStyle='rgba(10,16,26,0.95)';
+  ctx.lineWidth=3*s;
   ctx.beginPath();
-  const R=10,r=6.5;
-  for (let i=0;i<16;i++){
-    const a=i*Math.PI/8, rad=i%2?r:R;
-    const px=Math.cos(a)*rad, py=Math.sin(a)*rad*0.9;
-    i?ctx.lineTo(px,py):ctx.moveTo(px,py);
-  }
-  ctx.closePath();ctx.fill();ctx.stroke();
-  /* eyes */
-  ctx.fillStyle='#e8b3ff';
-  ctx.beginPath();ctx.arc(-3,-2,1.8,0,6.283);ctx.arc(3.4,-2,1.8,0,6.283);ctx.fill();
-  /* hp pips */
-  ctx.restore();
-  if (b.hp<b.maxHp){
-    const w=18*s;
-    ctx.fillStyle='rgba(0,0,0,0.5)';
-    ctx.fillRect(p.x-w/2,p.y-26*s,w,3*s);
-    ctx.fillStyle='#c77dff';
-    ctx.fillRect(p.x-w/2,p.y-26*s,w*clamp(b.hp/b.maxHp,0,1),3*s);
-  }
+  ctx.moveTo(p.x-14*s,p.y-4*s);
+  ctx.lineTo(p.x-6*s,p.y+2*s);
+  ctx.lineTo(p.x+1*s,p.y-3*s);
+  ctx.lineTo(p.x+8*s,p.y+3*s);
+  ctx.lineTo(p.x+15*s,p.y-2*s);
+  ctx.stroke();
+  /* glowing vent edges */
+  ctx.strokeStyle=`rgba(159,220,255,${0.4+0.4*pulse})`;
+  ctx.lineWidth=1.2;
+  ctx.stroke();
+  /* vent halo */
+  const g=ctx.createRadialGradient(p.x,p.y,1,p.x,p.y,20*s);
+  g.addColorStop(0,`rgba(159,220,255,${0.20*pulse})`);
+  g.addColorStop(1,'rgba(159,220,255,0)');
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(p.x,p.y,20*s,0,6.283);ctx.fill();
 }
 function drawFire(f){
   const p=proj(f.x,f.y,0);
@@ -1290,7 +1595,6 @@ function drawFire(f){
   g.addColorStop(1,'rgba(255,80,40,0)');
   ctx.fillStyle=g;
   ctx.beginPath();ctx.arc(p.x,p.y-6*s,26*s*fl,0,6.283);ctx.fill();
-  /* flame tongues */
   ctx.fillStyle='rgba(255,190,90,0.9)';
   for (let i=0;i<3;i++){
     const fx=p.x+(i-1)*5*s+Math.sin(G.t*11+i*2+f.y)*2*s;
@@ -1301,178 +1605,38 @@ function drawFire(f){
     ctx.closePath();ctx.fill();
   }
 }
-function drawTelegraphs(){
-  for (const tg of G.telegraphs){
-    const p=proj(tg.x,tg.y,1);
-    const pulse=0.5+0.5*Math.sin(G.t*10);
-    const k=1-tg.t/1.35;
-    ctx.globalAlpha=0.35+0.4*pulse;
-    ctx.strokeStyle='#ff5d73';
-    ctx.lineWidth=2;
-    ctx.beginPath();
-    ctx.ellipse(p.x,p.y,(14+16*k)*ISO.s,(8+9*k)*ISO.s,0,0,6.283);
-    ctx.stroke();
-    ctx.globalAlpha=0.8*pulse;
-    ctx.fillStyle='#ff5d73';
-    ctx.font=`bold ${12*ISO.s}px monospace`;
-    ctx.textAlign='center';
-    ctx.fillText('!',p.x,p.y-20*ISO.s);
-    ctx.globalAlpha=1;
+function buildDrawList(manned){
+  const list=[];
+  /* walls */
+  for (const id of ROOM_IDS){
+    const r=ROOMS[id];
+    for (const [a,b] of edgeSegs(r,'n'))
+      list.push({d:(a+b)/2 + r.y, f:()=>drawWall(a,r.y,b,r.y,WALL_H,'#101a2a','#233450')});
+    list.push({d:r.x + r.y + r.h/2, f:()=>drawWall(r.x,r.y,r.x,r.y+r.h,WALL_H,'#0c1420','#1d2c44')});
+    for (const [a,b] of edgeSegs(r,'s'))
+      list.push({d:(a+b)/2 + r.y + r.h + 1, f:()=>drawWall(a,r.y+r.h,b,r.y+r.h,CURB_H,'#1a2436',null)});
+    list.push({d:r.x + r.w + r.y + r.h/2 + 1, f:()=>drawWall(r.x+r.w,r.y,r.x+r.w,r.y+r.h,CURB_H,'#1a2436',null)});
   }
-}
-
-/* ================= enemy ship ================= */
-function drawEnemyShip(){
-  const en=G.enemy;
-  if (!en.alive) return;
-  const es=enemyScreen();
-  const L=Math.min(W*0.15,185);
-  ctx.save();
-  ctx.translate(es.x,es.y);
-  /* shield bubble — soft filled dome, not a hard reticle ring */
-  if (en.shields>0){
-    const pulse=0.5+0.5*Math.sin(G.t*3);
-    const bg=ctx.createRadialGradient(0,0,L*0.2,0,0,L*1.15);
-    bg.addColorStop(0,'rgba(199,125,255,0)');
-    bg.addColorStop(0.72,'rgba(199,125,255,0.02)');
-    bg.addColorStop(1,`rgba(199,125,255,${0.10+pulse*0.05+en.hitFlash*0.4})`);
-    ctx.fillStyle=bg;
-    ctx.beginPath();
-    ctx.ellipse(0,0,L*1.15,L*0.75,0,0,6.283);
-    ctx.fill();
+  /* doors (animated + lockable) */
+  for (const dr of DOOR_ENTITIES)
+    list.push({d:dr.x+dr.wallY+0.4, f:()=>drawDoor(dr)});
+  /* stations */
+  for (const st of STATIONS){
+    list.push({d:st.x+st.y, f:()=>drawStation(st,manned[st.sys])});
   }
-  /* engines */
-  const fl=6+4*Math.sin(G.t*22);
-  for (const oy of [-L*0.14,L*0.14]){
-    const g=ctx.createLinearGradient(L*0.8,0,L*0.8+fl+16,0);
-    g.addColorStop(0,'rgba(199,125,255,0.95)');
-    g.addColorStop(1,'rgba(199,125,255,0)');
-    ctx.fillStyle=g;
-    ctx.beginPath();
-    ctx.moveTo(L*0.80,oy-5);ctx.lineTo(L*0.80+fl+16,oy);ctx.lineTo(L*0.80,oy+5);
-    ctx.closePath();ctx.fill();
+  /* cryo crates */
+  CRATE_POS.forEach((cp,i)=>list.push({d:cp.x+cp.y, f:()=>drawCrate(cp,i)}));
+  /* breaches (floor level) */
+  for (const b of G.breaches) list.push({d:b.x+b.y-2, f:()=>drawBreach(b)});
+  /* fires */
+  for (const f of G.fires) list.push({d:f.x+f.y-1, f:()=>drawFire(f)});
+  /* crew */
+  for (const c of G.crew){
+    if (!c.alive) continue;
+    list.push({d:c.x+c.y, f:()=>drawCrew(c)});
   }
-  /* hull — warship silhouette: nose, bridge tower, engine block */
-  const hull=[
-    [-L,-L*0.04],[-L*0.55,-L*0.20],[-L*0.18,-L*0.22],
-    [-L*0.08,-L*0.44],[L*0.16,-L*0.44],[L*0.26,-L*0.22],
-    [L*0.58,-L*0.20],[L*0.82,-L*0.15],[L*0.82,L*0.15],
-    [L*0.55,L*0.24],[-L*0.15,L*0.27],[-L*0.68,L*0.12]
-  ];
-  const hullPath=(dy)=>{ctx.beginPath();ctx.moveTo(hull[0][0],hull[0][1]+dy);
-    for (const [x,y] of hull.slice(1)) ctx.lineTo(x,y+dy);ctx.closePath();};
-  const T=9; /* hull slab thickness */
-  /* belly skirt — the visible side of the slab gives real thickness */
-  ctx.beginPath();
-  ctx.moveTo(L*0.82,L*0.15);ctx.lineTo(L*0.55,L*0.24);ctx.lineTo(-L*0.15,L*0.27);
-  ctx.lineTo(-L*0.68,L*0.12);ctx.lineTo(-L,-L*0.04);
-  ctx.lineTo(-L,-L*0.04+T);ctx.lineTo(-L*0.68,L*0.12+T);ctx.lineTo(-L*0.15,L*0.27+T);
-  ctx.lineTo(L*0.55,L*0.24+T);ctx.lineTo(L*0.82,L*0.15+T);
-  ctx.closePath();
-  const sg=ctx.createLinearGradient(0,0,0,L*0.4+T);
-  sg.addColorStop(0,'#3a1a2c');sg.addColorStop(1,'#120810');
-  ctx.fillStyle=sg;ctx.fill();
-  /* main deck */
-  hullPath(0);
-  const hg=ctx.createLinearGradient(0,-L*0.45,0,L*0.45);
-  hg.addColorStop(0,'#a04a6e');hg.addColorStop(0.45,'#6e2f4c');hg.addColorStop(1,'#3a1830');
-  ctx.fillStyle=hg;ctx.fill();
-  /* armor plate bands, clipped to the hull */
-  ctx.save();
-  hullPath(0);ctx.clip();
-  ctx.strokeStyle='rgba(16,6,12,0.35)';
-  ctx.lineWidth=2;
-  for (let i=0;i<4;i++){
-    const x=-L*0.6+i*L*0.4;
-    ctx.beginPath();ctx.moveTo(x,-L*0.5);ctx.lineTo(x+L*0.12,L*0.5);ctx.stroke();
-  }
-  ctx.strokeStyle='rgba(16,6,12,0.25)';
-  ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(-L*1.05,-L*0.02);ctx.lineTo(L*0.9,-L*0.02);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(-L*1.05,L*0.12);ctx.lineTo(L*0.9,L*0.12);ctx.stroke();
-  ctx.restore();
-  /* outline — darker maroon, not neon */
-  hullPath(0);
-  ctx.strokeStyle=en.hitFlash>0?'#ffffff':'#b34a63';
-  ctx.lineWidth=1.8;ctx.stroke();
-  /* deck highlight — foredeck only; tracing the tower read as wireframe */
-  ctx.strokeStyle='rgba(255,190,205,0.35)';
-  ctx.lineWidth=1.2;
-  ctx.beginPath();
-  ctx.moveTo(hull[0][0],hull[0][1]);
-  ctx.lineTo(hull[1][0],hull[1][1]);
-  ctx.lineTo(hull[2][0],hull[2][1]);
-  ctx.stroke();
-  /* hit flash */
-  if (en.hitFlash>0){
-    ctx.globalAlpha=Math.min(en.hitFlash*2.4,1);
-    hullPath(0);
-    ctx.fillStyle='#ffffff';ctx.fill();
-    ctx.globalAlpha=1;
-  }
-  /* engine nozzles */
-  for (const oy of [-L*0.14,L*0.14]){
-    ctx.fillStyle='#1a0c14';
-    ctx.beginPath();ctx.ellipse(L*0.80,oy,L*0.05,L*0.07,0,0,6.283);ctx.fill();
-    ctx.strokeStyle='#b34a63';ctx.lineWidth=1.2;ctx.stroke();
-  }
-  /* fins */
-  ctx.fillStyle='#3a1830';
-  ctx.strokeStyle='#b34a63';
-  ctx.lineWidth=1.4;
-  ctx.beginPath();
-  ctx.moveTo(L*0.30,-L*0.20);ctx.lineTo(L*0.60,-L*0.52);ctx.lineTo(L*0.76,-L*0.17);
-  ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(L*0.30,L*0.22);ctx.lineTo(L*0.60,L*0.52);ctx.lineTo(L*0.76,L*0.17);
-  ctx.closePath();ctx.fill();ctx.stroke();
-  /* bridge tower window strip */
-  ctx.fillStyle='rgba(255,170,200,0.7)';
-  ctx.fillRect(-L*0.05,-L*0.39,L*0.18,L*0.045);
-  /* cockpit — small inset slit, fully inside the foredeck (no stray glow) */
-  ctx.fillStyle='rgba(120,220,255,0.5)';
-  ctx.beginPath();
-  ctx.moveTo(-L*0.80,-L*0.05);ctx.lineTo(-L*0.60,-L*0.12);
-  ctx.lineTo(-L*0.58,-L*0.08);ctx.lineTo(-L*0.78,-L*0.01);
-  ctx.closePath();ctx.fill();
-  /* damage sparks */
-  if (en.hp<en.maxHp*0.5 && Math.random()<0.12){
-    burst(es.x+rnd(-L*0.6,L*0.6),es.y+rnd(-L*0.3,L*0.3),pick(['#ffb454','#ff5d73']),3,1.5);
-  }
-  ctx.restore();
-  /* name */
-  ctx.globalAlpha=0.9;
-  ctx.fillStyle='#ffb3c4';
-  ctx.shadowColor='rgba(255,93,115,0.8)';ctx.shadowBlur=8;
-  ctx.font=`${Math.max(9,10)}px "Cascadia Mono",monospace`;
-  ctx.textAlign='center';
-  ctx.fillText('RAIDER CRUISER — VULTURE',es.x,es.y+L*0.95);
-  ctx.shadowBlur=0;
-  ctx.globalAlpha=1;
-}
-
-/* ================= projectiles & particles ================= */
-function drawProjectiles(){
-  ctx.lineCap='round';
-  for (const p of G.eprojs){
-    const d=Math.max(1,dist(p.x,p.y,p.tx,p.ty));
-    const bx=p.x-(p.tx-p.x)/d*14, by=p.y-(p.ty-p.y)/d*14;
-    ctx.strokeStyle='rgba(255,139,93,0.5)';
-    ctx.lineWidth=3;
-    ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(p.x,p.y);ctx.stroke();
-    ctx.fillStyle='#ff8b5d';
-    ctx.beginPath();ctx.arc(p.x,p.y,3.4,0,6.283);ctx.fill();
-  }
-  for (const p of G.pprojs){
-    const es=enemyScreen();
-    const d=Math.max(1,dist(p.x,p.y,es.x,es.y));
-    const bx=p.x-(es.x-p.x)/d*16, by=p.y-(es.y-p.y)/d*16;
-    ctx.strokeStyle='rgba(84,224,255,0.55)';
-    ctx.lineWidth=3;
-    ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(p.x,p.y);ctx.stroke();
-    ctx.fillStyle='#9fdcff';
-    ctx.beginPath();ctx.arc(p.x,p.y,3,0,6.283);ctx.fill();
-  }
+  list.sort((p,q)=>p.d-q.d);
+  for (const it of list) it.f();
 }
 function drawParticles(){
   for (const p of G.parts){
@@ -1496,18 +1660,278 @@ function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   drawSpace();
   if (G.shake>0) ctx.translate(rnd(-G.shake,G.shake)*0.5,rnd(-G.shake,G.shake)*0.5);
-  drawEnemyShip();
   const manned=mannedMap();
   drawShipBase();
-  drawTelegraphs();
   buildDrawList(manned);
-  drawProjectiles();
   drawParticles();
   /* vignette */
   ctx.setTransform(DPR,0,0,DPR,0,0);
   const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.42,W/2,H/2,Math.max(W,H)*0.75);
   vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,0.45)');
   ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+}
+
+/* ================= input: keyboard ================= */
+const mgTitle=document.getElementById('mgTitle');
+const mgHint=document.getElementById('mgHint');
+const mgCvs=document.getElementById('mgCanvas');
+const mgCtx=mgCvs.getContext('2d');
+const takeoverBtn=document.getElementById('takeoverBtn');
+
+window.addEventListener('keydown', e=>{
+  const k = e.key.toLowerCase();
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+  keys[k] = true;
+  ensureAudio();
+  /* minigame input takes ESC and blocks world keys */
+  if (G.mg){
+    if (k==='escape') closeMinigame(false);
+    return;
+  }
+  if (k==='m') toggleMute();
+  if (k===' '||k==='p'){ if (G.phase==='play'||G.phase==='paused') togglePause(); return; }
+  if (k==='escape' && (G.phase==='play'||G.phase==='paused')) { togglePause(); return; }
+  if (k==='enter' && G.phase==='intro') startGame();
+  if (G.phase==='play'){
+    if (k==='1') selectCrew(1);
+    if (k==='2') selectCrew(2);
+    if (k==='3') selectCrew(3);
+    if (k==='f') openTakeover();
+    if (k==='z') setSpeed(1);
+    if (k==='x') setSpeed(2);
+    if (k==='c') setSpeed(4);
+  }
+});
+window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=false; });
+
+function selectCrew(i){
+  const c = G.crew[i];
+  if (!c || !c.alive || c.player) return;   /* the Captain is never "selected" for orders */
+  G.selected = (G.selected===i ? -1 : i);
+  sfx.ui();
+  syncChips();
+}
+function setSpeed(n){
+  G.speed=n;
+  sfx.ui();
+  syncCtlButtons();
+}
+function setAlertMode(m){
+  G.alertMode=m;
+  sfx.ui();
+  alertMsg('ALERT MODE: '+m.toUpperCase(),'info',2);
+  syncCtlButtons();
+}
+function togglePause(){
+  if (G.phase==='play'){ G.phase='paused'; document.getElementById('paused').classList.remove('hidden'); }
+  else if (G.phase==='paused'){ G.phase='play'; document.getElementById('paused').classList.add('hidden'); }
+  syncCtlButtons();
+}
+function syncCtlButtons(){
+  document.getElementById('btnPause').classList.toggle('active', G.phase==='paused');
+  for (const b of document.querySelectorAll('.spd'))
+    b.classList.toggle('active', !G.mg && G.phase!=='paused' && +b.dataset.spd===G.speed);
+  for (const b of document.querySelectorAll('.mode'))
+    b.classList.toggle('active', b.dataset.mode===G.alertMode);
+}
+
+/* ================= input: mouse ================= */
+cvs.addEventListener('mousedown', e=>{
+  ensureAudio();
+  if (G.phase!=='play' && G.phase!=='paused') return;
+  if (G.mg) return;
+  const mx=e.clientX, my=e.clientY;
+  /* crew? (clicking the Captain does nothing — no AI orders for you) */
+  for (const c of G.crew){
+    if (!c.alive) continue;
+    const p=proj(c.x,c.y,14);
+    if (dist(mx,my,p.x,p.y)<24){
+      if (!c.player) selectCrew(c.idx);
+      return;
+    }
+  }
+  /* door? -> toggle lock */
+  for (const d of DOOR_ENTITIES){
+    const p=proj(d.x,d.wallY,WALL_H*0.5);
+    if (dist(mx,my,p.x,p.y)<30){ toggleDoorLock(d); return; }
+  }
+  /* station? -> order selected crew */
+  for (const st of STATIONS){
+    const p=proj(st.x,st.y,12);
+    if (dist(mx,my,p.x,p.y)<30){
+      if (G.selected>=0) orderToStation(G.selected, st);
+      return;
+    }
+  }
+  /* floor -> move order */
+  const w = screenToWorld(mx,my);
+  if (walkable(w.x,w.y,12) && G.selected>=0){
+    orderToGoto(G.selected, w.x, w.y);
+  }
+});
+
+/* power panel +/- buttons */
+document.getElementById('powerPanel').addEventListener('click', e=>{
+  const btn=e.target.closest('.pbtn');
+  if (!btn) return;
+  const row=btn.closest('.prow');
+  if (!row) return;
+  ensureAudio();
+  allocPower(row.dataset.sys, btn.dataset.act==='inc' ? 1 : -1);
+});
+/* speed + alert mode buttons */
+document.getElementById('ctlRow').addEventListener('click', e=>{
+  const b=e.target.closest('button');
+  if (!b) return;
+  ensureAudio();
+  if (b.id==='btnPause'){ if (G.phase==='play'||G.phase==='paused') togglePause(); }
+  else if (b.classList.contains('spd')) setSpeed(+b.dataset.spd);
+  else if (b.classList.contains('mode')) setAlertMode(b.dataset.mode);
+});
+takeoverBtn.addEventListener('click', ()=>{ ensureAudio(); openTakeover(); });
+
+/* ================= minigame input ================= */
+function mgPos(e){
+  const r=mgCvs.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*(mgCvs.width/r.width), y:(e.clientY-r.top)*(mgCvs.height/r.height)};
+}
+mgCvs.addEventListener('mousedown', e=>{
+  const mg=G.mg;
+  if (!mg || e.button!==0) return;
+  const p=mgPos(e);
+  if (mg.type==='weld'){
+    mg.holding=true;
+    mg.mx=p.x; mg.my=p.y;
+    tryWeldStep(p);
+  } else {
+    /* grab an unconnected left socket */
+    mg.colors.forEach((col,i)=>{
+      if (mg.connected[col]) return;
+      if (dist(p.x,p.y,100,80+i*80)<22) mg.dragging={color:col,x:p.x,y:p.y};
+    });
+  }
+});
+mgCvs.addEventListener('mousemove', e=>{
+  const mg=G.mg;
+  if (!mg) return;
+  const p=mgPos(e);
+  mg.mx=p.x; mg.my=p.y;
+  if (mg.type==='weld' && mg.holding) tryWeldStep(p);
+  if (mg.type==='balance' && mg.dragging){ mg.dragging.x=p.x; mg.dragging.y=p.y; }
+});
+window.addEventListener('mouseup', e=>{
+  const mg=G.mg;
+  if (!mg) return;
+  if (mg.type==='weld') mg.holding=false;
+  if (mg.type==='balance' && mg.dragging){
+    const p=mgPos(e);
+    mg.right.forEach((col,i)=>{
+      if (col===mg.dragging.color && dist(p.x,p.y,420,80+i*80)<24){
+        mg.connected[mg.dragging.color]=true;
+        sfx.ui();
+        if (mg.colors.every(c=>mg.connected[c])) closeMinigame(true);
+      }
+    });
+    mg.dragging=null;
+  }
+});
+function tryWeldStep(p){
+  const mg=G.mg;
+  const next=mg.pts[mg.prog+1];
+  if (!next) return;
+  if (dist(p.x,p.y,next.x,next.y)<22){
+    mg.prog++;
+    if (Math.random()<0.5) sfx.weld();
+    if (mg.prog>=mg.pts.length-1) closeMinigame(true);
+  }
+}
+
+/* ================= minigame rendering ================= */
+function renderMinigame(){
+  const mg=G.mg;
+  if (!mg) return;
+  const g=mgCtx, CW=mgCvs.width, CH=mgCvs.height;
+  g.clearRect(0,0,CW,CH);
+  /* timer bar */
+  g.fillStyle='#0a1220';
+  g.fillRect(20,14,CW-40,6);
+  g.fillStyle=mg.t>3?'#54e0ff':'#ff5d73';
+  g.fillRect(20,14,(CW-40)*clamp(mg.t/8,0,1),6);
+  if (mg.type==='weld'){
+    /* metal plate */
+    const pg=g.createLinearGradient(0,0,0,CH);
+    pg.addColorStop(0,'#1a2230');pg.addColorStop(1,'#10161f');
+    g.fillStyle=pg;g.fillRect(0,40,CW,CH-60);
+    g.fillStyle='rgba(255,255,255,0.05)';
+    for (let rx=40;rx<CW;rx+=60) for (let ry=70;ry<CH-30;ry+=60){
+      g.beginPath();g.arc(rx,ry,3,0,6.283);g.fill();
+    }
+    /* crack: sealed portion = cyan weld beads, rest = dark with ember glow */
+    const pts=mg.pts;
+    g.lineWidth=5;g.lineCap='round';
+    g.strokeStyle='#05070c';
+    g.beginPath();g.moveTo(pts[0].x,pts[0].y);
+    for (const q of pts) g.lineTo(q.x,q.y);
+    g.stroke();
+    g.lineWidth=2;
+    g.strokeStyle='rgba(255,140,60,0.8)';
+    g.beginPath();g.moveTo(pts[mg.prog].x,pts[mg.prog].y);
+    for (let i=mg.prog+1;i<pts.length;i++) g.lineTo(pts[i].x,pts[i].y);
+    g.stroke();
+    g.strokeStyle='#9fdcff';
+    g.lineWidth=4;
+    g.beginPath();g.moveTo(pts[0].x,pts[0].y);
+    for (let i=1;i<=mg.prog;i++) g.lineTo(pts[i].x,pts[i].y);
+    g.stroke();
+    /* start / current target dots */
+    g.fillStyle='#7dff8a';
+    g.beginPath();g.arc(pts[0].x,pts[0].y,6,0,6.283);g.fill();
+    const tgt=pts[Math.min(mg.prog+1,pts.length-1)];
+    g.fillStyle='rgba(255,255,255,'+(0.5+0.5*Math.sin(performance.now()/120))+')';
+    g.beginPath();g.arc(tgt.x,tgt.y,7,0,6.283);g.fill();
+    /* cursor spark while tracing */
+    if (mg.holding){
+      g.fillStyle='rgba(159,220,255,0.9)';
+      g.beginPath();g.arc(mg.mx,mg.my,4,0,6.283);g.fill();
+    }
+    g.fillStyle='#6b7a92';
+    g.font='12px monospace';g.textAlign='center';
+    g.fillText('TRACE THE CRACK  ·  '+Math.round(mg.prog/(pts.length-1)*100)+'%',CW/2,CH-16);
+  } else {
+    /* load balance panel */
+    g.fillStyle='#10161f';g.fillRect(0,40,CW,CH-60);
+    mg.colors.forEach((col,i)=>{
+      const ly=80+i*80;
+      /* left socket */
+      g.fillStyle=mg.connected[col]?'rgba(125,255,138,0.25)':'rgba(255,255,255,0.06)';
+      g.beginPath();g.arc(100,ly,16,0,6.283);g.fill();
+      g.strokeStyle=col;g.lineWidth=2.5;
+      g.beginPath();g.arc(100,ly,16,0,6.283);g.stroke();
+      /* right socket (shuffled order) */
+      const rcol=mg.right[i], ry=80+i*80;
+      g.fillStyle=mg.connected[rcol]?'rgba(125,255,138,0.25)':'rgba(255,255,255,0.06)';
+      g.beginPath();g.arc(420,ry,16,0,6.283);g.fill();
+      g.strokeStyle=rcol;g.lineWidth=2.5;
+      g.beginPath();g.arc(420,ry,16,0,6.283);g.stroke();
+      /* connected wire */
+      if (mg.connected[rcol]){
+        g.strokeStyle=rcol;g.lineWidth=3;
+        g.beginPath();g.moveTo(100,ly);
+        g.bezierCurveTo(220,ly,300,ry,420,ry);
+        g.stroke();
+      }
+    });
+    /* wire being dragged */
+    if (mg.dragging){
+      g.strokeStyle=mg.dragging.color;g.lineWidth=3;
+      g.beginPath();g.moveTo(100,mg.colors.indexOf(mg.dragging.color)*80+80);
+      g.bezierCurveTo(220,mg.dragging.y-40,300,mg.dragging.y-20,mg.dragging.x,mg.dragging.y);
+      g.stroke();
+    }
+    g.fillStyle='#6b7a92';
+    g.font='12px monospace';g.textAlign='center';
+    g.fillText('MATCH THE COLORS  ·  '+Object.keys(mg.connected).length+'/3',CW/2,CH-16);
+  }
 }
 
 /* ================= HUD ================= */
@@ -1521,14 +1945,16 @@ function buildChips(){
     el.className='chip';
     el.innerHTML=`<div class="cname"><span style="color:${c.color}">${c.name}</span><small>${c.role}</small></div>
       <div class="bar"><i style="width:100%"></i></div><div class="cstat"></div>`;
-    el.addEventListener('click',()=>selectCrew(c.idx));
+    if (!c.player) el.addEventListener('click',()=>selectCrew(c.idx));
     crewbarEl.appendChild(el);
     chipEls.push({el,bar:el.querySelector('.bar>i'),stat:el.querySelector('.cstat')});
   }
 }
 function crewStatus(c){
   if (!c.alive) return ['K.I.A.','bad'];
-  if (c.state==='fight') return ['FIGHTING!','bad'];
+  if (c.state==='weld') return ['WELDING','warn'];
+  if (c.state==='extinguish') return ['EXTINGUISHING','warn'];
+  if (c.autoTask) return [c.state==='move'?'RESPONDING':'ON SCENE','warn'];
   if (c.order&&c.order.type==='heal') return [c.state==='move'?'TO MEDBAY':'HEALING','warn'];
   if (c.state==='move') return ['MOVING',''];
   if (c.manning) return ['AT '+c.manning.toUpperCase(),'good'];
@@ -1551,30 +1977,59 @@ function syncChips(){
 const el={
   hullBar:document.getElementById('hullBar'),
   hullTxt:document.getElementById('hullTxt'),
-  shieldPips:document.getElementById('shieldPips'),
+  o2Txt:document.getElementById('o2Txt'),
   sysTxt:document.getElementById('sysTxt'),
-  eHullBar:document.getElementById('eHullBar'),
-  eHullTxt:document.getElementById('eHullTxt'),
-  eShieldPips:document.getElementById('eShieldPips'),
-  eState:document.getElementById('eState'),
+  tempBar:document.getElementById('tempBar'),
+  tempTxt:document.getElementById('tempTxt'),
+  cratePips:document.getElementById('cratePips'),
+  heatBar:document.getElementById('heatBar'),
+  heatTxt:document.getElementById('heatTxt'),
+  voyageBar:document.querySelector('#voyageBar>i'),
+  voyagePct:document.getElementById('voyagePct'),
   clock:document.getElementById('clock'),
-  prompt:document.getElementById('prompt')
+  prompt:document.getElementById('prompt'),
+  freePwr:document.getElementById('freePwr')
 };
-function pipsHtml(n,max){
-  let s='';
-  for (let i=0;i<max;i++) s+=`<div class="pip${i<n?' on':''}"></div>`;
-  return s;
+function syncPowerPanel(){
+  const rows=document.querySelectorAll('#powerPanel .prow');
+  rows.forEach(row=>{
+    const sys=row.dataset.sys;
+    const n=G.ship.power.alloc[sys];
+    const max=POWER_MAX[sys];
+    let dots=row.querySelector('.pdots');
+    if (dots.children.length!==max){
+      dots.innerHTML='';
+      for (let i=0;i<max;i++){
+        const d=document.createElement('span');
+        d.className='pdot';
+        dots.appendChild(d);
+      }
+    }
+    [...dots.children].forEach((d,i)=>{
+      const on=i<n;
+      d.classList.toggle('on',on);
+      d.style.color=POWER_COLORS[sys];
+      d.style.background=on?POWER_COLORS[sys]:'#0a1220';
+    });
+    row.querySelector('[data-act="inc"]').disabled = powerFree()<=0 || n>=max;
+    row.querySelector('[data-act="dec"]').disabled = n<=0;
+  });
+  el.freePwr.textContent='FREE BARS: '+powerFree()+' / '+powerAvailable()+(G.ship.surge>0?'  ⚡SURGE '+Math.ceil(G.ship.surge)+'s':'');
+  el.freePwr.style.color = G.ship.tempPowerLossT>0 ? 'var(--red)' : (G.ship.surge>0?'var(--green)':'var(--cyan)');
 }
-let lastPips={s:-1,e:-1};
 function syncHud(){
-  const sh=G.ship,en=G.enemy;
+  const sh=G.ship;
+  /* hull */
   const hp=clamp(sh.hull/sh.maxHull,0,1);
   el.hullBar.firstChild.style.width=(hp*100)+'%';
   el.hullBar.classList.toggle('low',hp<0.35);
   el.hullTxt.textContent=Math.max(0,Math.ceil(sh.hull))+' / '+sh.maxHull;
-  if (lastPips.s!==sh.shields){ el.shieldPips.innerHTML=pipsHtml(sh.shields,sh.maxShields); lastPips.s=sh.shields; }
-  if (lastPips.e!==en.shields){ el.eShieldPips.innerHTML=pipsHtml(en.shields,en.maxShields); lastPips.e=en.shields; }
-  /* system summary */
+  /* O2 minimum */
+  let minO2=100;
+  for (const id of ROOM_IDS) minO2=Math.min(minO2,sh.o2[id]);
+  el.o2Txt.textContent='O₂ MIN '+Math.round(minO2)+'%';
+  el.o2Txt.style.color=minO2<25?'var(--red)':(minO2<40?'var(--amber)':'var(--dim)');
+  /* systems summary */
   const bad=[];
   let anyOff=false;
   for (const k of Object.keys(sh.systems)){
@@ -1584,21 +2039,44 @@ function syncHud(){
   }
   el.sysTxt.textContent=bad.length?bad.slice(0,2).join(' · '):'ALL SYSTEMS NOMINAL';
   el.sysTxt.style.color=anyOff?'var(--red)':(bad.length?'var(--amber)':'var(--dim)');
-  /* enemy */
-  el.eHullBar.firstChild.style.width=clamp(en.hp/en.maxHp*100,0,100)+'%';
-  el.eHullTxt.textContent=Math.max(0,Math.ceil(en.hp))+' / '+en.maxHp;
-  el.eState.textContent=en.alive?en.state:'DESTROYED';
+  /* voyage */
+  el.voyageBar.style.width=G.voyage+'%';
+  el.voyagePct.textContent=Math.floor(G.voyage)+'%';
+  /* cargo temp: map -25..30 -> 0..100% */
+  const tp=clamp((G.cargo.temp+25)/55*100,0,100);
+  el.tempBar.firstChild.style.width=tp+'%';
+  el.tempBar.classList.toggle('warn',G.cargo.temp>=0&&G.cargo.temp<10);
+  el.tempBar.classList.toggle('bad',G.cargo.temp>=10);
+  el.tempTxt.textContent=G.cargo.temp.toFixed(1)+'°C — '+(G.cargo.temp<0?'SAFE':(G.cargo.temp<10?'WARNING':'SPOILING'));
+  /* crate pips */
+  let pipHtml='';
+  for (const c of G.cargo.crates){
+    const cls=c.integrity<=0?'crit':(c.integrity<25?'crit':(c.integrity<60?'':'on'));
+    pipHtml+=`<div class="pip ${cls}" style="${c.integrity>0&&c.integrity<60?'background:var(--amber);border-color:var(--amber)':''}"></div>`;
+  }
+  if (el.cratePips.innerHTML!==pipHtml) el.cratePips.innerHTML=pipHtml;
+  /* reactor heat */
+  el.heatBar.firstChild.style.width=sh.reactorHeat+'%';
+  el.heatTxt.textContent=Math.round(sh.reactorHeat)+'%'+(sh.reactorHeat>=70?' — CRITICAL':'');
+  el.heatTxt.style.color=sh.reactorHeat>=70?'var(--red)':(sh.reactorHeat>=40?'var(--amber)':'var(--dim)');
   /* clock */
   const m=String(Math.floor(G.t/60)).padStart(2,'0'), s=String(Math.floor(G.t%60)).padStart(2,'0');
   el.clock.textContent=m+':'+s;
+  /* takeover button */
+  const canTake=G.phase==='play'&&!G.mg&&takeoverType()!==null;
+  takeoverBtn.style.display=canTake?'block':'none';
   /* context prompt */
   const c=G.crew[0];
   let phtml='';
-  if (G.phase==='play'&&c.alive){
-    let fire=null,fd=46;
-    for (const f of G.fires){const d=dist(c.x,c.y,f.x,f.y);if(d<fd){fd=d;fire=f;}}
-    if (fire){
-      const pr=clamp((c.extT||0)/1.4,0,1);
+  if (G.phase==='play'&&!G.mg&&c.alive){
+    let bestB=null,bd=46,bestF=null,fd=46;
+    for (const b of G.breaches){const d=dist(c.x,c.y,b.x,b.y);if(d<bd){bd=d;bestB=b;}}
+    for (const f of G.fires){const d=dist(c.x,c.y,f.x,f.y);if(d<fd){fd=d;bestF=f;}}
+    if (bestB&&(!bestF||bd<=fd)){
+      const pr=clamp(c.weldT/2.5,0,1);
+      phtml=`HOLD <b>E</b> — WELD BREACH<div class="pbar"><i style="width:${pr*100}%"></i></div>`;
+    } else if (bestF){
+      const pr=clamp(c.extT/1.4,0,1);
       phtml=`HOLD <b>E</b> — EXTINGUISH FIRE<div class="pbar"><i style="width:${pr*100}%"></i></div>`;
     } else {
       for (const st of STATIONS){
@@ -1608,18 +2086,13 @@ function syncHud(){
           break;
         }
       }
-      if (!phtml){
-        for (const b of G.boarders){
-          if (roomOf(b.x,b.y)===roomOf(c.x,c.y)&&dist(c.x,c.y,b.x,b.y)<55){
-            phtml=`PRESS <b>E</b> — ATTACK BOARDER`;break;
-          }
-        }
-      }
     }
   }
   if (phtml){ el.prompt.style.display='block'; el.prompt.innerHTML=phtml; }
   else el.prompt.style.display='none';
+  syncPowerPanel();
   syncChips();
+  syncCtlButtons();
 }
 
 /* ================= flow ================= */
@@ -1628,23 +2101,34 @@ function startGame(){
   newGame();
   alertsEl.innerHTML='';
   buildChips();
-  lastPips={s:-1,e:-1};
   for (const id of ['intro','victory','defeat','paused'])
     document.getElementById(id).classList.add('hidden');
+  document.getElementById('minigame').style.display='none';
   G.phase='play';
   document.body.classList.remove('menu');
   fitCamera();
-  alertMsg('MISSION: DESTROY THE RAIDER CRUISER','info',5);
+  syncCtlButtons();
+  alertMsg('ROUTE 7: DELIVER THE CRYO MEDS — KEEP THEM FROZEN','info',5);
 }
 function showVictory(){
   G.phase='victory';
   document.body.classList.add('menu');
   sfx.win();
+  const intact=cargoIntact();
+  const payCargo=Math.round(1000*intact/100);
+  const payHull=Math.max(0,Math.ceil(G.ship.hull))*25;
+  const payMg=G.stats.minigames*150;
+  const total=payCargo+payHull+payMg;
+  document.getElementById('payoutBox').innerHTML=
+    `CARGO INTACT ${Math.round(intact)}% &nbsp;→&nbsp; <b>¤${payCargo}</b><br>`+
+    `HULL LEFT ${Math.max(0,Math.ceil(G.ship.hull))}/${G.ship.maxHull} &nbsp;→&nbsp; <b>¤${payHull}</b><br>`+
+    `MINIGAMES MASTERED ${G.stats.minigames} &nbsp;→&nbsp; <b>¤${payMg}</b><br>`+
+    `<span class="total">PAYOUT &nbsp;¤${total}</span>`;
   const m=String(Math.floor(G.t/60)).padStart(2,'0'), s=String(Math.floor(G.t%60)).padStart(2,'0');
   document.getElementById('stTime').textContent=m+':'+s;
   document.getElementById('stHull').textContent=Math.max(0,Math.ceil(G.ship.hull))+' / '+G.ship.maxHull;
-  document.getElementById('stBoard').textContent=G.stats.boarders;
-  document.getElementById('stFire').textContent=G.stats.fires;
+  document.getElementById('stWeld').textContent=G.stats.welds;
+  document.getElementById('stMg').textContent=G.stats.minigames;
   document.getElementById('victory').classList.remove('hidden');
 }
 function showDefeat(title,sub){
@@ -1654,8 +2138,8 @@ function showDefeat(title,sub){
   document.getElementById('defSub').textContent=sub;
   const m=String(Math.floor(G.t/60)).padStart(2,'0'), s=String(Math.floor(G.t%60)).padStart(2,'0');
   document.getElementById('stTime2').textContent=m+':'+s;
-  document.getElementById('stEhull').textContent=Math.max(0,Math.ceil(G.enemy.hp));
-  document.getElementById('stBoard2').textContent=G.stats.boarders;
+  document.getElementById('stVoyage').textContent=Math.floor(G.voyage)+'%';
+  document.getElementById('stCargo2').textContent=Math.round(cargoIntact())+'%';
   document.getElementById('defeat').classList.remove('hidden');
 }
 document.getElementById('startBtn').addEventListener('click',startGame);
@@ -1674,35 +2158,52 @@ function resize(){
 window.addEventListener('resize',resize);
 resize();
 buildChips();
+syncCtlButtons();
 
 let last=performance.now();
 function frame(now){
-  const dt=Math.min((now-last)/1000,0.05);
+  const dtReal=Math.min((now-last)/1000,0.05);
   last=now;
-  if (G.phase==='play') update(dt);
-  else {
-    updateFx(dt);
+  if (G.phase==='play'&&!G.mg){
+    /* speed-scaled sim, substepped for stability */
+    let rem=dtReal*G.speed;
+    while (rem>0){
+      const st=Math.min(rem,0.05);
+      update(st);
+      rem-=st;
+    }
+  } else if (G.mg){
+    mgUpdate(dtReal);          /* world frozen; minigame timer runs */
+  } else {
+    updateFx(dtReal);
     for (const s of stars){
-      s.y+=s.sp*dt*0.5;
+      s.y+=s.sp*dtReal*0.5;
       if (s.y>H+2){s.y=-2;s.x=Math.random()*W;}
     }
   }
   render();
+  renderMinigame();
   syncHud();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-/* debug hook for testing */
+/* ================= debug hooks ================= */
 window.__SF={
   get G(){return G;},
   proj,screenToWorld,walkable,roomOf,
   startGame,selectCrew,orderToStation,orderToGoto,
-  STATIONS,ROOMS,DOOR_ENTITIES,
+  STATIONS,ROOMS,DOOR_ENTITIES,CRATE_POS,
   crewPos:()=>G.crew.map(c=>({n:c.name,x:Math.round(c.x),y:Math.round(c.y),s:c.state,alive:c.alive})),
-  addFire:(room)=>{const c=roomCenter(room);G.fires.push({x:c.x,y:c.y,room,t:0,tick:0});},
+  /* spec-required hazard triggers */
+  breach:(room)=>spawnBreach(room),
+  flare:()=>{G.ship.reactorHeat+=35;if(G.ship.reactorHeat>=100)reactorOverheat();},
+  addFire:(room)=>spawnFire(room),
+  /* helpers for testing */
   damage:(sys,amt)=>damageSystem(sys,amt),
-  spawnBoarders:()=>{G.boarderWaveDone=true;for(let i=0;i<2;i++)G.boarders.push({x:AIRLOCK.x+i*20,y:AIRLOCK.y,hp:8,maxHp:8,atkCool:1,bob:0,flash:0,state:'hunt',targetSt:null});}
+  setSpeed,setAlertMode,allocPower,powerFree,powerAvailable,
+  cargoIntact,openTakeover,takeoverType,closeMinigame,togglePause,
+  doors:()=>DOOR_ENTITIES.map(d=>({x:d.x,locked:d.locked,auto:d.auto,open:+d.open.toFixed(2)}))
 };
 </script>
 </body>

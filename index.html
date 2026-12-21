@@ -237,8 +237,8 @@
     with cargo integrity, hull left, and minigames mastered.
   </div>
   <div class="controls">
-    <b>WASD / ARROWS</b> — move &nbsp;·&nbsp; <b>E</b> (hold) — weld · extinguish · repair<br>
-    <b>CLICK</b> crew (or <b>1 2 3</b>) — select &nbsp;·&nbsp; <b>CLICK</b> station/floor — order &nbsp;·&nbsp; <b>CLICK DOOR</b> — lock/unlock<br>
+    <b>WASD / ARROWS</b> or <b>CLICK FLOOR</b> — move the Captain &nbsp;·&nbsp; <b>E</b> (hold) — weld · extinguish · repair<br>
+    <b>CLICK</b> crew (or <b>1 2 3</b>) — select &nbsp;·&nbsp; <b>CLICK</b> floor/station — order them &nbsp;·&nbsp; <b>CLICK DOOR</b> — lock/unlock<br>
     <b>SPACE / P</b> — pause &nbsp;·&nbsp; <b>Z X C</b> — 1× 2× 4× speed &nbsp;·&nbsp; <b>F</b> — take over a failing system<br>
     <b>M</b> — mute &nbsp;·&nbsp; alert modes: <b>CRUISE / CAUTION / EMERGENCY</b> change crew behaviour
   </div>
@@ -486,8 +486,8 @@ function proj(x,y,z=0){
   };
 }
 function screenToWorld(sx,sy){
-  const a=(sx-ISO.ox)/ISO.s/0.866;   // x - y
-  const b=(sy-ISO.oy)/ISO.s;          // x + y
+  const a=(sx-ISO.ox)/ISO.s/0.866;    // x - y
+  const b=((sy-ISO.oy)/ISO.s)*2;      // x + y  (proj compresses the sum by 0.5 — un-compress it)
   return { x:(a+b)/2, y:(b-a)/2 };
 }
 
@@ -630,6 +630,18 @@ function orderToGoto(i, x, y){
   c.order={type:'goto', x, y};
   c.autoTask=null;
   c.path=pts; c.pathI=0; c.state='move'; c.stuckT=0; c.workT=0;
+  sfx.ui();
+}
+/* Click-to-move for the Captain (the player character). The Captain is excluded
+   from updateCrewAI, so the path is followed inside updatePlayer; this only sets it.
+   Distinct from an AI "order": orderToStation/orderToGoto keep their c.player guards. */
+function orderCaptainTo(x,y){
+  const c=G.crew[0];
+  if (!c || !c.alive) return;
+  const pts=pathTo(c.x,c.y,x,y);
+  if (!pts){ alertMsg('DOOR LOCKED — ROUTE BLOCKED','bad',2); floatTxt(c.x,c.y,'SEALED','#ff5d73'); return; }
+  c.order={type:'goto',x,y};
+  c.path=pts; c.pathI=0; c.state='move'; c.stuckT=0;
   sfx.ui();
 }
 
@@ -953,14 +965,35 @@ function updatePlayer(dt){
   if (keys['arrowup']||keys['w']) dy-=1;
   if (keys['arrowdown']||keys['s']) dy+=1;
   if (dx||dy){
+    /* WASD cancels any click-to-move and takes direct control */
+    c.path=null; c.order=null; c.state='station';
     const m=Math.hypot(dx,dy), spd=155;
     const nx=c.x+dx/m*spd*dt, ny=c.y+dy/m*spd*dt;
     if (walkable(nx,c.y,11)) c.x=nx;
     if (walkable(c.x,ny,11)) c.y=ny;
-    c.order=null; c.state='station';
+  } else if (c.path){
+    c.bob+=dt*6;   /* bob while click-walking (same cadence as the crew AI) */
+    /* follow the click-to-move path (same waypoint logic as the crew AI) */
+    if (c.pathI>=c.path.length){
+      c.path=null; c.order=null; c.state='station';
+    } else {
+      const wp=c.path[c.pathI];
+      const d=dist(c.x,c.y,wp.x,wp.y);
+      const px=c.x, py=c.y;
+      if (d<7){ c.pathI++; }
+      else {
+        const spd=155;
+        c.x+=(wp.x-c.x)/d*spd*dt;
+        c.y+=(wp.y-c.y)/d*spd*dt;
+        c.stuckT=(dist(px,py,c.x,c.y)<spd*dt*0.3)?c.stuckT+dt:0;
+        if (c.stuckT>1.2){ c.pathI++; c.stuckT=0; }   /* nudge past obstacle */
+      }
+      c.state='move';
+    }
   }
   /* hold-E: weld breach > extinguish fire > repair system */
   if (keys['e']){
+    c.path=null;   /* holding E = stand and work; cancels click-to-move */
     let bestB=null,bd=46,bestF=null,fd=46;
     for (const b of G.breaches){ const d=dist(c.x,c.y,b.x,b.y); if (d<bd){bd=d;bestB=b;} }
     for (const f of G.fires){ const d=dist(c.x,c.y,f.x,f.y); if (d<fd){fd=d;bestF=f;} }
@@ -1669,6 +1702,23 @@ function buildDrawList(manned){
   for (const b of G.breaches) list.push({d:b.x+b.y-2, f:()=>drawBreach(b)});
   /* fires */
   for (const f of G.fires) list.push({d:f.x+f.y-1, f:()=>drawFire(f)});
+  /* Captain click-to-move destination ring (floor level, pulses while the path is active) */
+  {
+    const cap=G.crew[0];
+    if (cap.alive && cap.path && cap.order && cap.order.type==='goto'){
+      const tx=cap.order.x, ty=cap.order.y;
+      list.push({d:tx+ty-3, f:()=>{
+        const p=proj(tx,ty,0);
+        ctx.globalAlpha=0.22+0.14*Math.sin(G.t*5);
+        ctx.strokeStyle='#54e0ff';
+        ctx.lineWidth=1.4;
+        ctx.beginPath();
+        ctx.ellipse(p.x,p.y,16*ISO.s,8*ISO.s,0,0,6.283);
+        ctx.stroke();
+        ctx.globalAlpha=1;
+      }});
+    }
+  }
   /* crew */
   for (const c of G.crew){
     if (!c.alive) continue;
@@ -1780,12 +1830,13 @@ cvs.addEventListener('mousedown', e=>{
   if (G.phase!=='play' && G.phase!=='paused') return;
   if (G.mg) return;
   const mx=e.clientX, my=e.clientY;
-  /* crew? (clicking the Captain does nothing — no AI orders for you) */
+  /* crew? — click an AI to select them; click the Captain to return control to yourself */
   for (const c of G.crew){
     if (!c.alive) continue;
     const p=proj(c.x,c.y,14);
     if (dist(mx,my,p.x,p.y)<24){
-      if (!c.player) selectCrew(c.idx);
+      if (c.player){ if (G.selected!==-1){ G.selected=-1; syncChips(); sfx.ui(); } }
+      else selectCrew(c.idx);
       return;
     }
   }
@@ -1794,18 +1845,20 @@ cvs.addEventListener('mousedown', e=>{
     const p=proj(d.x,d.wallY,WALL_H*0.5);
     if (dist(mx,my,p.x,p.y)<30){ toggleDoorLock(d); return; }
   }
-  /* station? -> order selected crew */
+  /* station? -> order selected crew, or send the Captain if none is selected */
   for (const st of STATIONS){
     const p=proj(st.x,st.y,12);
     if (dist(mx,my,p.x,p.y)<30){
       if (G.selected>=0) orderToStation(G.selected, st);
+      else orderCaptainTo(st.x, st.y + (st.y<200 ? 36 : -36));   /* same standing offset orderToStation uses */
       return;
     }
   }
-  /* floor -> move order */
+  /* floor -> move the selected crew, or the Captain if none is selected */
   const w = screenToWorld(mx,my);
-  if (walkable(w.x,w.y,12) && G.selected>=0){
-    orderToGoto(G.selected, w.x, w.y);
+  if (walkable(w.x,w.y,12)){
+    if (G.selected>=0) orderToGoto(G.selected, w.x, w.y);
+    else orderCaptainTo(w.x, w.y);
   }
 });
 
@@ -1984,7 +2037,8 @@ function buildChips(){
     el.className='chip';
     el.innerHTML=`<div class="cname"><span style="color:${c.color}">${c.name}</span><small>${c.role}</small></div>
       <div class="bar"><i style="width:100%"></i></div><div class="cstat"></div>`;
-    if (!c.player) el.addEventListener('click',()=>selectCrew(c.idx));
+    if (c.player) el.addEventListener('click',()=>{ if (G.selected!==-1){ G.selected=-1; syncChips(); sfx.ui(); } });
+    else el.addEventListener('click',()=>selectCrew(c.idx));
     crewbarEl.appendChild(el);
     chipEls.push({el,bar:el.querySelector('.bar>i'),stat:el.querySelector('.cstat')});
   }
@@ -2243,7 +2297,7 @@ requestAnimationFrame(frame);
 window.__SF={
   get G(){return G;},
   proj,screenToWorld,walkable,roomOf,
-  startGame,selectCrew,orderToStation,orderToGoto,
+  startGame,selectCrew,orderToStation,orderToGoto,orderCaptainTo,
   STATIONS,ROOMS,DOOR_ENTITIES,CRATE_POS,
   crewPos:()=>G.crew.map(c=>({n:c.name,x:Math.round(c.x),y:Math.round(c.y),s:c.state,alive:c.alive})),
   /* spec-required hazard triggers */

@@ -190,13 +190,13 @@
     </div>
     <div class="panel" id="powerPanel" style="margin-top:8px">
       <div class="plabel">REACTOR POWER — CLICK ± TO ASSIGN</div>
-      <div class="prow" data-sys="engines"><span class="pname" style="color:#54e0ff">ENGINES</span>
+      <div class="prow" data-sys="engines" title="Travel speed — each bar also adds reactor heat"><span class="pname" style="color:#54e0ff">ENGINES</span>
         <button class="pbtn" data-act="dec">−</button><span class="pdots"></span><button class="pbtn" data-act="inc">+</button></div>
-      <div class="prow" data-sys="chillers"><span class="pname" style="color:#7db4ff">CHILLERS</span>
+      <div class="prow" data-sys="chillers" title="Cools the cargo crates — zero bars and the meds begin to warm"><span class="pname" style="color:#7db4ff">CHILLERS</span>
         <button class="pbtn" data-act="dec">−</button><span class="pdots"></span><button class="pbtn" data-act="inc">+</button></div>
-      <div class="prow" data-sys="lifesup"><span class="pname" style="color:#7dff8a">LIFE SUP</span>
+      <div class="prow" data-sys="lifesup" title="Restores O2 in every room — countering breaches and fires"><span class="pname" style="color:#7dff8a">LIFE SUP</span>
         <button class="pbtn" data-act="dec">−</button><span class="pdots"></span><button class="pbtn" data-act="inc">+</button></div>
-      <div class="prow" data-sys="sensors"><span class="pname" style="color:#c77dff">SENSORS</span>
+      <div class="prow" data-sys="sensors" title="1 bar: early hazard warning — man the console for a 10s active scan"><span class="pname" style="color:#c77dff">SENSORS</span>
         <button class="pbtn" data-act="dec">−</button><span class="pdots"></span><button class="pbtn" data-act="inc">+</button></div>
       <div id="freePwr">FREE BARS: 6 / 6</div>
     </div>
@@ -452,7 +452,7 @@ function newGame(){
     breaches:[],                // {room,x,y,t,weldT}
     fires:[],                   // {x,y,room,t,tick}
     parts:[], floats:[],
-    hazard:{breachT:rnd(16,26), flareT:rnd(40,55), warn:null},
+    hazard:{breachT:rnd(16,26), flareT:rnd(40,55), warn:null, warnEl:null},
     alertMode:'cruise',         // cruise | caution | emergency
     speed:1,                    // 1 | 2 | 4  (pause is a phase)
     mg:null,                    // active minigame state
@@ -513,7 +513,9 @@ function alertMsg(txt, kind='bad', dur=4){
   el.textContent=txt;
   alertsEl.appendChild(el);
   while (alertsEl.children.length>3) alertsEl.removeChild(alertsEl.firstChild);
-  setTimeout(()=>{ if(el.parentNode) el.parentNode.removeChild(el); }, dur*1000);
+  /* dur<=0 = sticky: caller owns removal (used by the hazard countdown) */
+  if (dur>0) setTimeout(()=>{ if(el.parentNode) el.parentNode.removeChild(el); }, dur*1000);
+  return el;
 }
 
 /* ================= power ================= */
@@ -577,6 +579,11 @@ function mannedMap(){
 }
 function sensorsAlerts(){
   return G.ship.power.alloc.sensors>0 && G.ship.systems.sensors.hp>0;
+}
+/* sensor scan window: powered = 6s warning; manned console = 10s active scan */
+function sensorScanWindow(manned){
+  if (!sensorsAlerts()) return 0;
+  return (manned && manned.sensors) ? 10 : 6;
 }
 function cargoIntact(){
   const cs=G.cargo.crates;
@@ -805,8 +812,11 @@ function updateHazards(dt, manned){
     if (G.breaches.length<3){
       const room=pick(OUTER_ROOMS);
       if (sens){
-        hz.warn={type:'breach', room, t:6};
-        alertMsg('MICROMETEORITE INBOUND — '+ROOMS[room].name,'info',5);
+        const wt=sensorScanWindow(manned);
+        const label='MICROMETEORITE INBOUND — '+ROOMS[room].name+(wt===10?' [ACTIVE SCAN]':'');
+        hz.warn={type:'breach', room, t:wt, label};
+        /* dur 0 = sticky toast: syncHud rewrites the countdown and removes it when warn resolves */
+        hz.warnEl=alertMsg(label+'  T-'+wt+'s','info',0);
         sfx.warn();
       } else spawnBreach(room);
     }
@@ -815,8 +825,10 @@ function updateHazards(dt, manned){
   if (hz.flareT<=0 && !hz.warn){
     hz.flareT=rnd(45,70);
     if (sens){
-      hz.warn={type:'flare', t:6};
-      alertMsg('SOLAR FLARE IMMINENT — REACTOR HEAT SPIKE','info',5);
+      const wt=sensorScanWindow(manned);
+      const label='SOLAR FLARE IMMINENT — REACTOR HEAT SPIKE'+(wt===10?' [ACTIVE SCAN]':'');
+      hz.warn={type:'flare', t:wt, label};
+      hz.warnEl=alertMsg(label+'  T-'+wt+'s','info',0);
       sfx.warn();
     } else {
       G.ship.reactorHeat+=35;
@@ -1405,8 +1417,8 @@ function drawStation(st,manned){
   /* sensors: radar sweep when powered */
   if (st.sys==='sensors' && G.ship.power.alloc.sensors>0 && s.hp>0){
     const cp=proj(st.x,st.y,hz+1);
-    const ang=(G.t*2.2)%(Math.PI*2);
-    ctx.globalAlpha=0.5;
+    const ang=(G.t*(manned?4.5:2.2))%(Math.PI*2);
+    ctx.globalAlpha=manned?0.85:0.5;
     ctx.strokeStyle='#7dff8a';
     ctx.lineWidth=1.2;
     ctx.beginPath();
@@ -2073,6 +2085,14 @@ function syncHud(){
   /* route bonus: helm manned + undamaged */
   const helmActive = sh.systems.helm.hp>0 && G.crew.some(c=>c.alive && dist(c.x,c.y,115,52)<48);
   el.routeBonus.classList.toggle('active', helmActive);
+  /* live hazard-warning countdown (sticky toast; removed the moment the warn resolves,
+     so it can't linger at 4x speed or vanish early while paused/in a minigame) */
+  if (G.hazard.warn && G.hazard.warnEl && G.hazard.warnEl.parentNode){
+    G.hazard.warnEl.textContent=G.hazard.warn.label+'  T-'+Math.max(0,Math.ceil(G.hazard.warn.t))+'s';
+  } else if (!G.hazard.warn && G.hazard.warnEl){
+    if (G.hazard.warnEl.parentNode) G.hazard.warnEl.parentNode.removeChild(G.hazard.warnEl);
+    G.hazard.warnEl=null;
+  }
   /* cargo temp: map -25..30 -> 0..100% */
   const tp=clamp((G.cargo.temp+25)/55*100,0,100);
   el.tempBar.firstChild.style.width=tp+'%';
